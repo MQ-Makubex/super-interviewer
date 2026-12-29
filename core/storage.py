@@ -113,6 +113,9 @@ def _ensure_node_defaults(node: dict[str, Any]) -> None:
     node.setdefault("sub_questions", [])
     if isinstance(node.get("sub_questions"), list) and node["sub_questions"]:
         valid_qids: list[str] = []
+        has_explicit_core = any(
+            isinstance(sq, dict) and "is_core" in sq for sq in node["sub_questions"]
+        )
         for idx, sq in enumerate(node["sub_questions"], start=1):
             if not isinstance(sq, dict):
                 continue
@@ -121,8 +124,11 @@ def _ensure_node_defaults(node: dict[str, Any]) -> None:
             sq.setdefault("question", sq.get("title", ""))
             sq.setdefault("my_reflection", "")
             sq.setdefault("reference_answer", "")
+            sq.setdefault("oral_script", "")
             sq.setdefault("source_anchors", [])
+            sq["is_core"] = bool(sq.get("is_core", False)) if has_explicit_core else (idx <= 2)
             sq["practiced"] = bool(sq.get("practiced", False))
+            sq["unlocked"] = bool(sq.get("unlocked", False) or sq["practiced"])
             sq.setdefault("best_score", None)
             valid_qids.append(str(sq["qid"]))
         if not node.get("active_qid") or str(node.get("active_qid")) not in valid_qids:

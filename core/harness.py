@@ -270,9 +270,13 @@ def _mock_evaluate(
 
     if force_reveal:
         ref_excerpt = ""
-        if active_sq and str(active_sq.get("reference_answer") or "").strip():
-            clean_ref = str(active_sq["reference_answer"]).strip().replace("\n\n", "\n")
-            ref_excerpt = f"\n\n📖 手册参考要点：\n{clean_ref[:420]}" + ("…" if len(clean_ref) > 420 else "")
+        if active_sq:
+            oral_txt = str(active_sq.get("oral_script") or "").strip()
+            raw_ref = str(active_sq.get("reference_answer") or "").strip().replace("\n\n", "\n")
+            if oral_txt:
+                ref_excerpt += f"\n\n🗣️ 30秒上场人话版：\n{oral_txt}"
+            if raw_ref:
+                ref_excerpt += f"\n\n📖 手册参考要点：\n{raw_ref[:360]}" + ("…" if len(raw_ref) > 360 else "")
         return {
             "ack": "卡住很正常，切入逃生门给你用大白话直接点透（离线演示模式）。",
             "candidate_questions": ["用你自己的话回我 1 句：这里最容易翻车的那一个点是什么、靠什么兜住？"],
@@ -392,12 +396,29 @@ def run_drill_turn(
     sq_block = ""
     if active_sq:
         ref_digest = str(active_sq.get("reference_answer") or "").strip()[:700]
+        oral_digest = str(active_sq.get("oral_script") or "").strip()[:320]
+        branch_ammo = [
+            str(q.get("title") or "")
+            for q in (node.get("sub_questions") or [])
+            if not q.get("is_core") and str(q.get("qid") or "") != str(active_sq.get("qid") or "")
+        ][:6]
         sq_block = (
-            f"\n当前正在拷问的具体子题：[{active_sq.get('qid')}] {active_sq.get('title')}\n"
+            f"\n当前正在拷问的具体子题：[{active_sq.get('qid')}] {active_sq.get('title')}"
+            f"（{'必考母题' if active_sq.get('is_core') else '延伸追问'}）\n"
             f"子题原问：{active_sq.get('question')}\n"
+            + (
+                f"内部口语标杆参考（非 force_reveal 严禁剧透原文，用于抓漏洞）：{oral_digest}\n"
+                if oral_digest
+                else ""
+            )
             + (
                 f"内部判卷标准参考（严禁在非 force_reveal 时直接剧透原文，平时据此抓候选人漏掉的源码类名、边界和取舍；仅当 force_reveal=True 时将核心结论+实例浓缩进 reveal_explanation）：\n{ref_digest}\n"
                 if ref_digest
+                else ""
+            )
+            + (
+                f"本关延伸追问弹药库（候选人答完主干后，优先从中挑最切中其漏洞的 1 个方向顺藤摸瓜追问）：{'；'.join(branch_ammo)}\n"
+                if branch_ammo
                 else ""
             )
         )
@@ -473,10 +494,13 @@ def run_drill_turn(
     }
     score = max(0, min(100, int(result.get("estimated_score") or 0)))
 
-    if active_sq and user_answer.strip() and not explicit_reveal and not teach_backfill:
-        active_sq["practiced"] = True
-        prev_best = int(active_sq.get("best_score") or 0)
-        active_sq["best_score"] = max(prev_best, score)
+    if active_sq:
+        if user_answer.strip() or force_reveal or teach_backfill:
+            active_sq["unlocked"] = True
+        if user_answer.strip() and not explicit_reveal and not teach_backfill:
+            active_sq["practiced"] = True
+            prev_best = int(active_sq.get("best_score") or 0)
+            active_sq["best_score"] = max(prev_best, score)
 
     if not node.get("before_answer") and user_answer.strip() and not explicit_reveal and not teach_backfill:
         node["before_answer"] = user_answer.strip()

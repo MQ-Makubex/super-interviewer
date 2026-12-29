@@ -251,6 +251,12 @@ class TestMultiQuestionAndManualEngine(unittest.TestCase):
             temp_demo.write_text(json.dumps(demo_data, ensure_ascii=False), encoding="utf-8")
             storage.DEMO_FILE = temp_demo
             try:
+                # Verify demo initial tiering & closed-book lock
+                demo_b1_init = json.loads(temp_demo.read_text(encoding="utf-8"))["nodes"][0]
+                self.assertEqual(sum(1 for q in demo_b1_init["sub_questions"] if q.get("is_core")), 2)
+                self.assertEqual(sum(1 for q in demo_b1_init["sub_questions"] if not q.get("is_core")), 1)
+                self.assertFalse(demo_b1_init["sub_questions"][1].get("unlocked"))
+
                 # Select sub-question 2
                 st, sel = server.dispatch_api(
                     "POST",
@@ -260,6 +266,26 @@ class TestMultiQuestionAndManualEngine(unittest.TestCase):
                 )
                 self.assertEqual(st, 200)
                 self.assertEqual(sel["node"]["active_qid"], "DEMO-B1-Q02")
+
+                # Explicit reveal unlocks oral_script & puts it first in reveal_explanation
+                st_rev, rev = server.dispatch_api(
+                    "POST",
+                    "/api/drill/turn",
+                    {},
+                    {
+                        "workspace_id": "demo",
+                        "node_id": "DEMO-B1",
+                        "sub_qid": "DEMO-B1-Q02",
+                        "answer": "",
+                        "explicit_reveal": True,
+                        "provider_id": "mock",
+                    },
+                )
+                self.assertEqual(st_rev, 200)
+                self.assertIn("30秒上场人话版", rev["turn"]["reveal_explanation"])
+                sq2_rev = next(q for q in rev["node"]["sub_questions"] if q["qid"] == "DEMO-B1-Q02")
+                self.assertTrue(sq2_rev["unlocked"])
+                self.assertFalse(sq2_rev["practiced"])
 
                 # Save reflection
                 st, ref = server.dispatch_api(
@@ -329,11 +355,21 @@ class TestPrivacyAndPersonalIsolation(unittest.TestCase):
             b01 = storage.get_node(ws, "B01")
             b02 = storage.get_node(ws, "B02")
             a01 = storage.get_node(ws, "A01")
+            all_qs = [q for n in ws["nodes"] for q in (n.get("sub_questions") or [])]
+            core_qs = [q for q in all_qs if q.get("is_core")]
+            self.assertGreaterEqual(len(all_qs), 200)
+            self.assertTrue(35 <= len(core_qs) <= 50, f"Unexpected core count: {len(core_qs)}")
             self.assertGreaterEqual(len(b01["sub_questions"]), 16)
             self.assertEqual(b02["level"], 3)
             self.assertEqual(len(b02["escalation_ladder"]), 4)
             self.assertGreaterEqual(len(b02["sub_questions"]), 13)
             self.assertEqual(a01["tier_zone"], "stretch_plus_one")
+            b01_active = storage.get_active_sub_question(b01)
+            self.assertFalse(b01_active["unlocked"])
+            self.assertTrue(bool(b01_active["oral_script"].strip()))
+            b02_active = storage.get_active_sub_question(b02)
+            self.assertTrue(b02_active["unlocked"])
+            self.assertTrue(bool(b02_active["oral_script"].strip()))
 
 
 if __name__ == "__main__":

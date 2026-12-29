@@ -68,8 +68,11 @@
           "title": "为什么拆成 Trade / Order / OrderItem 三层模型？",
           "question": "如果买家一次合买 A 店 3 件商品 + B 店 1 件商品并用了 A 店满 300 减 10 券，为什么建议拆成 Trade / Order / OrderItem 三层而不是一张表？",
           "my_reflection": "买家一次付钱(Trade)、商家各自发货(Order)、单件锁定快照退货(OrderItem)。",
+          "oral_script": "就三句话：收钱要合在一起所以用 Trade；发货得按店铺和供应商拆开所以用 Order；退货要按单件锁死成交价所以用 OrderItem。核心底线是总单实付永远等于子单实付之和，历史快照改商品也不能动。",
           "reference_answer": "结论：三层对应三种不同业务粒度。\n1. Trade 表示买家一次整体付款；\n2. Order 表示独立履约与结算单元；\n3. OrderItem 保存 SKU 成交价与优惠分摊快照，支撑部分售后。\n核心不变量：Trade.flowPrice == SUM(Order.flowPrice)。",
           "source_anchors": ["CheckoutService", "Trade", "Order", "OrderItem"],
+          "is_core": true,
+          "unlocked": false,
           "practiced": false,
           "best_score": null
         },
@@ -78,8 +81,11 @@
           "title": "除不尽的 1 分钱尾差为什么要兜在末项明细？",
           "question": "3 件 100 元商品叠加 10 元券除不尽时，为什么不能修改总账而要把 1 分钱尾差兜在最后一项 OrderItem？",
           "my_reflection": "",
+          "oral_script": "总账是用户真掏出去的钱，一分不能动！所以前两件按比例算减 3.33，第 3 件直接用 10.00 减 6.66 得 3.34 兜底尾差。否则单件退款退到最后一件不是退超就是对不上账。",
           "reference_answer": "前 N-1 项按比例舍入分摊，最后一项用『总优惠 - 已分摊』兜底，确保总实付与明细之和严格守恒，避免逐件部分退款时退超或账务差异 1 分钱。",
           "source_anchors": ["DiscountAllocator"],
+          "is_core": true,
+          "unlocked": false,
           "practiced": false,
           "best_score": null
         },
@@ -88,8 +94,11 @@
           "title": "网络抖动重试下单两次怎么防重复创建 Trade？",
           "question": "客户端超时重试提交了两次相同的下单请求，仅靠 3 秒防连点按钮为什么不够？后端怎么兜住？",
           "my_reflection": "",
+          "oral_script": "前端 3 秒防连点防不住弱网超时重试，后端必须吃『用户+场景+幂等键』做唯一约束：第一次落单记键，第二次进来直接把已建好的单号原样返回，绝不再扣第二次券。",
           "reference_answer": "UI 防连点不能应对弱网重试和并发双发。后端需要『用户+业务场景+请求 Idempotency-Key』唯一约束：首次创建记录键与 TradeSn，重复请求直接幂等返回已创建的 Trade 结果，而不是重新扣券下单。",
           "source_anchors": ["CheckoutService"],
+          "is_core": false,
+          "unlocked": false,
           "practiced": false,
           "best_score": null
         }
