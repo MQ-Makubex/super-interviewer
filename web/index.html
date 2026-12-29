@@ -219,6 +219,21 @@
   .q-card { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 11px; padding: 10px; font-size: 12.5px; display: flex; flex-direction: column; gap: 5px; }
   .q-card.starred { background: var(--gold-bg); border-color: var(--gold-bd); }
   .smell-card { background: var(--brick-bg); border: 1px solid var(--brick-bd); border-radius: 9px; padding: 7px 9px; font-size: 12px; }
+  .subq-bar { border-bottom: 1px solid var(--line-soft); background: #FCFBF7; padding: 7px 14px; display: flex; flex-direction: column; gap: 7px; }
+  .subq-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .subq-label { font-size: 12px; font-weight: 800; color: var(--navy); flex: 1; min-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .subq-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .subq-drawer { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-top: 4px; border-top: 1px dashed var(--line); }
+  .sq-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; width: 100%; border: 1px solid var(--line-soft); background: #fff; border-radius: 8px; padding: 6px 9px; font-size: 12px; color: var(--ink-2); cursor: pointer; }
+  .sq-item:hover { border-color: var(--navy); background: #F8FAFC; }
+  .sq-item.active { border-color: var(--navy); background: #EFF6FF; color: var(--navy); font-weight: 800; }
+  .sq-item.practiced { border-left: 3px solid var(--pine); }
+  .ref-drawer { display: flex; flex-direction: column; gap: 7px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fff; max-height: 500px; overflow-y: auto; }
+  .ref-sec-title { font-size: 11.5px; font-weight: 900; color: var(--navy); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .ref-topic-note { font-size: 11.5px; color: #78350F; background: var(--gold-bg); border: 1px solid var(--gold-bd); border-radius: 8px; padding: 6px 8px; white-space: pre-wrap; line-height: 1.45; }
+  .ref-input { width: 100%; min-height: 48px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 12px; background: #FFFEFC; }
+  .ref-ans { font-size: 12px; color: var(--ink-2); background: var(--pine-bg); border: 1px solid var(--pine-bd); border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; line-height: 1.55; max-height: 260px; overflow-y: auto; }
+  .manual-pre { font-size: 12px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px; max-height: 66vh; overflow-y: auto; color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .toast { position: fixed; bottom: 18px; right: 18px; background: var(--navy); color: #fff; padding: 9px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .18s; z-index: 60; }
   .toast.show { opacity: 1; }
 
@@ -271,6 +286,7 @@
       </div>
       <div id="rubric-bar" class="rubric-bar"></div>
       <div id="anchors-row" class="anchors-row"></div>
+      <div id="subq-bar" class="subq-bar hidden"></div>
       <div id="chat-feed" class="chat-feed"></div>
 
       <div class="composer">
@@ -375,6 +391,18 @@
     </div>
   </div>
 
+  <!-- 原版复盘手册查看器 -->
+  <div id="manual-modal" class="modal-mask hidden">
+    <div class="modal" style="max-width:860px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <h3 id="manual-title">📄 原版复盘手册</h3>
+        <button class="btn" type="button" onclick="closeModals()">关闭</button>
+      </div>
+      <div id="manual-meta" class="panel-sub"></div>
+      <pre id="manual-content" class="manual-pre"></pre>
+    </div>
+  </div>
+
   <!-- Ollama / API 配置弹窗 -->
   <div id="config-modal" class="modal-mask hidden">
     <div class="modal" style="max-width:480px;">
@@ -404,6 +432,7 @@ const state = {
   personas: [], personaId: 'architect',
   providers: [], providerId: 'mock',
   activeNodeId: '', renderedSandboxNodeId: '', sandboxPromptSeed: '',
+  showSubqDrawer: false, showRefDrawer: false,
   busy: false, recorder: null, recChunks: [], recTimer: null, recRemain: 60, recognition: null,
 };
 
@@ -480,8 +509,9 @@ function renderAll({ forceSandbox = false } = {}) {
   renderBackfillPane();
   renderDiffAndSpots();
   const nodes = state.workspace?.nodes || [];
+  const totalSub = nodes.reduce((acc, x) => acc + ((x.sub_questions || []).length || 1), 0);
   $('summary-pill').textContent = `Lv.4+ ${nodes.filter(x => (x.level || 0) >= 4).length}/${nodes.length}`;
-  $('tree-count').textContent = `${nodes.length} 关`;
+  $('tree-count').textContent = `${nodes.length} 关 · ${totalSub} 题`;
 }
 
 function renderTree() {
@@ -497,13 +527,21 @@ function renderTree() {
       const lvl = n.level || 0;
       const due = n.next_review_at && n.next_review_at <= today;
       const z = ZONE_BADGES[n.tier_zone] || ZONE_BADGES.grounded;
+      const sqs = n.sub_questions || [];
+      const sqDone = sqs.filter(q => q.practiced).length;
+      const sqTag = sqs.length ? `<span class="mono" style="font-size:10px;color:var(--muted);margin-left:auto;">${sqDone}/${sqs.length}题</span>` : '';
       const badge = lvl >= 4 ? '<span class="mini-badge mb-pine">✓ 可上场</span>' : (due ? '<span class="mini-badge mb-brick">回马枪</span>' : `<span class="mini-badge ${z.cls}">${n.tier_zone === 'stretch_plus_one' ? '+1级' : 'Lv.' + lvl}</span>`);
       const segs = Array.from({ length: 5 }, (_, i) => `<span class="seg ${i < lvl ? (lvl >= 4 ? 'on pine' : 'on') : ''}"></span>`).join('');
-      html += `<button class="node-item ${n.id === state.activeNodeId ? 'active' : ''} ${lvl >= 4 ? 'ready' : ''}" type="button" data-node="${esc(n.id)}"><div class="node-row"><span class="node-id">${esc(n.id)}</span>${badge}</div><div class="node-title">${esc(n.title)}</div><div class="meter">${segs}</div></button>`;
+      html += `<button class="node-item ${n.id === state.activeNodeId ? 'active' : ''} ${lvl >= 4 ? 'ready' : ''}" type="button" data-node="${esc(n.id)}"><div class="node-row"><span class="node-id">${esc(n.id)}</span>${sqTag}${badge}</div><div class="node-title">${esc(n.title)}</div><div class="meter">${segs}</div></button>`;
     }
   }
   $('tree-body').innerHTML = html;
-  $('tree-body').querySelectorAll('[data-node]').forEach(btn => btn.addEventListener('click', () => { state.activeNodeId = btn.getAttribute('data-node'); renderAll(); }));
+  $('tree-body').querySelectorAll('[data-node]').forEach(btn => btn.addEventListener('click', () => {
+    state.activeNodeId = btn.getAttribute('data-node');
+    state.showSubqDrawer = false;
+    state.showRefDrawer = false;
+    renderAll();
+  }));
 }
 
 function renderDesk() {
@@ -525,6 +563,8 @@ function renderDesk() {
   const stepText = ladder.length ? `阶梯 L${Math.min(ladder.length, (n.ladder_step || 0) + 1)}/${ladder.length}` : '自由追问';
   $('anchors-row').innerHTML = (n.anchors || []).map(a => `<span class="chip">${esc(a)}</span>`).join('') + `<span class="ladder-pill">${esc(stepText)}</span>`;
 
+  renderSubqBar(n);
+
   const hist = n.history || [];
   let feed = `<div class="bubble interviewer"><div class="bubble-meta"><span>🎙️ 超级面试官 · 破冰第 1 问</span><span>${esc(n.evidence_contract || '单题追问')}</span></div><div class="bubble-body">${esc(n.opening_question)}</div></div>`;
   for (const m of hist) {
@@ -541,6 +581,109 @@ function renderDesk() {
   if (state.busy) feed += `<div class="loading-tip">正在用 ${esc(state.providerId)} + [${esc(state.personaId)}] 透镜判卷并 3 选 1 筛选最狠追问...</div>`;
   $('chat-feed').innerHTML = feed;
   $('chat-feed').scrollTop = $('chat-feed').scrollHeight;
+}
+
+function getActiveSq(n) {
+  const sqs = n?.sub_questions || [];
+  if (!sqs.length) return null;
+  return sqs.find(q => q.qid === n.active_qid) || sqs[0];
+}
+
+function renderSubqBar(n) {
+  const bar = $('subq-bar');
+  const sqs = n.sub_questions || [];
+  if (!sqs.length && !n.doc_path && !n.topic_overview && !n.my_topic_reflection) {
+    bar.classList.add('hidden'); bar.innerHTML = ''; return;
+  }
+  bar.classList.remove('hidden');
+  const sq = getActiveSq(n);
+  const idx = sq ? sqs.indexOf(sq) : -1;
+  const prevQ = idx > 0 ? sqs[idx - 1].qid : '';
+  const nextQ = idx >= 0 && idx < sqs.length - 1 ? sqs[idx + 1].qid : '';
+  const doneCnt = sqs.filter(q => q.practiced).length;
+
+  let drawerHtml = '';
+  if (state.showSubqDrawer && sqs.length) {
+    drawerHtml = `<div class="subq-drawer">${sqs.map((q, i) => {
+      const mark = q.practiced ? `<span class="mini-badge mb-pine">✓ ${q.best_score != null ? q.best_score + '分' : '已练'}</span>` : '<span class="mini-badge mb-muted">未练</span>';
+      return `<button class="sq-item ${sq && q.qid === sq.qid ? 'active' : ''} ${q.practiced ? 'practiced' : ''}" type="button" data-sq="${esc(q.qid)}"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${i + 1}. ${esc(q.title)}</span>${mark}</button>`;
+    }).join('')}</div>`;
+  }
+
+  let refHtml = '';
+  if (state.showRefDrawer) {
+    const topicNote = n.my_topic_reflection ? `<details class="ref-topic-note"><summary style="cursor:pointer;font-weight:800;">💡 展开我在 ChatGPT 对话中的原始思考</summary><div style="margin-top:4px;">${esc(n.my_topic_reflection)}</div></details>` : '';
+    const overviewHtml = n.topic_overview ? `<details style="font-size:11.5px;color:var(--ink-2);"><summary style="cursor:pointer;font-weight:800;color:var(--navy);">📌 展开本专题总纲 / 3分钟串讲 / 架构差异表</summary><div class="ref-ans" style="margin-top:5px;background:var(--bg-soft);border-color:var(--line);">${esc(n.topic_overview)}</div></details>` : '';
+    const ansBody = sq?.reference_answer ? esc(sq.reference_answer) : '（本题暂无预置参考答案，可直接点「💡 点透」生成）';
+    refHtml = `<div class="ref-drawer">
+      <div class="ref-sec-title"><span>🤖 ChatGPT 参考答案 &amp; 源码依据</span><span class="mono" style="font-size:10.5px;color:var(--muted);">${esc((sq?.source_anchors || []).slice(0, 3).join(' · '))}</span></div>
+      <div class="ref-ans">${ansBody}</div>
+      <div class="ref-sec-title"><span>💭 我对本题的思考 / 踩坑笔记</span><div style="display:flex;gap:5px;">${sq ? `<button class="btn btn-sm" type="button" id="btn-reset-sq">🔄 清空对话重练本题</button>` : ''}<button class="btn btn-sm btn-primary" type="button" id="btn-save-ref">💾 保存思考</button></div></div>
+      <textarea id="my-ref-input" class="ref-input" placeholder="记下你的理解、疑问或和参考答案的不同看法...">${esc(sq?.my_reflection || '')}</textarea>
+      ${topicNote}
+      ${overviewHtml}
+    </div>`;
+  }
+
+  bar.innerHTML = `<div class="subq-head">
+    <div class="subq-label" title="${esc(sq ? sq.title : n.title)}">📋 ${sq ? `第 ${idx + 1}/${sqs.length} 题：${esc(sq.title)}` : '本关资料'}</div>
+    <div class="subq-actions">
+      ${sqs.length > 1 ? `<button class="btn btn-sm" type="button" id="sq-prev" ${prevQ ? '' : 'disabled'}>◀</button><button class="btn btn-sm" type="button" id="sq-next" ${nextQ ? '' : 'disabled'}>▶</button>` : ''}
+      ${sqs.length ? `<button class="btn btn-sm ${state.showSubqDrawer ? 'btn-primary' : ''}" type="button" id="sq-toggle">📂 全部 ${sqs.length} 题 (${doneCnt}✓)</button>` : ''}
+      <button class="btn btn-sm ${state.showRefDrawer ? 'btn-gold' : ''}" type="button" id="ref-toggle">💭 思考&amp;答案</button>
+      ${n.doc_path ? `<button class="btn btn-sm" type="button" id="btn-open-manual">📄 原版手册</button>` : ''}
+    </div>
+  </div>${drawerHtml}${refHtml}`;
+
+  if ($('sq-prev')) $('sq-prev').addEventListener('click', () => selectSubQ(prevQ));
+  if ($('sq-next')) $('sq-next').addEventListener('click', () => selectSubQ(nextQ));
+  if ($('sq-toggle')) $('sq-toggle').addEventListener('click', () => { state.showSubqDrawer = !state.showSubqDrawer; renderSubqBar(activeNode()); });
+  if ($('ref-toggle')) $('ref-toggle').addEventListener('click', () => { state.showRefDrawer = !state.showRefDrawer; renderSubqBar(activeNode()); });
+  if ($('btn-open-manual')) $('btn-open-manual').addEventListener('click', () => openManualModal(n.id));
+  if ($('btn-save-ref')) $('btn-save-ref').addEventListener('click', saveCurrentReflection);
+  if ($('btn-reset-sq') && sq) $('btn-reset-sq').addEventListener('click', () => selectSubQ(sq.qid, true));
+  bar.querySelectorAll('[data-sq]').forEach(btn => btn.addEventListener('click', () => selectSubQ(btn.getAttribute('data-sq'))));
+}
+
+async function selectSubQ(qid, resetChat = false) {
+  const n = activeNode(); if (!n || !qid) return;
+  try {
+    const res = await api('/api/node/select_question', {
+      method: 'POST',
+      body: JSON.stringify({ workspace_id: state.workspaceId, node_id: n.id, qid, reset_chat: resetChat }),
+    });
+    const idx = state.workspace.nodes.findIndex(x => x.id === n.id);
+    if (idx >= 0) state.workspace.nodes[idx] = res.node;
+    state.showSubqDrawer = false;
+    renderAll();
+    const sq = getActiveSq(res.node);
+    toast(resetChat ? `已清空对话，重练「${sq?.title?.slice(0, 18)}」` : `已切到：${sq?.title?.slice(0, 22)}`);
+  } catch (err) { toast(`切题失败：${err.message}`); }
+}
+
+async function saveCurrentReflection() {
+  const n = activeNode(); if (!n) return;
+  const sq = getActiveSq(n);
+  const txt = $('my-ref-input') ? $('my-ref-input').value : '';
+  try {
+    const res = await api('/api/node/reflection', {
+      method: 'POST',
+      body: JSON.stringify({ workspace_id: state.workspaceId, node_id: n.id, qid: sq?.qid || '', my_reflection: txt }),
+    });
+    const idx = state.workspace.nodes.findIndex(x => x.id === n.id);
+    if (idx >= 0) state.workspace.nodes[idx] = res.node;
+    toast('已保存本题思考笔记');
+  } catch (err) { toast(`保存失败：${err.message}`); }
+}
+
+async function openManualModal(nodeId) {
+  try {
+    const res = await api(`/api/node/manual?workspace_id=${encodeURIComponent(state.workspaceId)}&node_id=${encodeURIComponent(nodeId)}`);
+    $('manual-title').textContent = `📄 ${res.title}`;
+    $('manual-meta').textContent = `来源文件：${res.doc_path}（已自动脱敏）`;
+    $('manual-content').textContent = res.content || '';
+    $('manual-modal').classList.remove('hidden');
+  } catch (err) { toast(`读取手册失败：${err.message}`); }
 }
 
 function renderBackfillPane() {
@@ -741,12 +884,14 @@ async function submitTurn({ explicitReveal = false, isOralFinal = false, teachBa
   if (p && !p.available) { updateProviderHint(); toast('当前通道未安装'); return; }
   const answer = $('answer-input').value.trim();
   if (!explicitReveal && !teachBackfill && !answer) { toast('先作答或点右侧「🎯 考我」/「🎓 补课」'); return; }
+  const activeSq = getActiveSq(n);
   state.busy = true; renderDesk();
   try {
     const res = await api('/api/drill/turn', {
       method: 'POST',
       body: JSON.stringify({
         workspace_id: state.workspaceId, node_id: n.id, answer,
+        sub_qid: activeSq?.qid || '',
         provider_id: state.providerId, persona: state.personaId,
         explicit_reveal: explicitReveal, is_oral_final: isOralFinal, teach_backfill: teachBackfill,
       }),
@@ -816,7 +961,7 @@ function startSR() { const SR = window.SpeechRecognition || window.webkitSpeechR
 function stopRecording() { clearInterval(state.recTimer); state.recTimer = null; if (state.recognition) { try { state.recognition.stop(); } catch (_) {} state.recognition = null; } if (state.recorder?.state === 'recording') state.recorder.stop(); $('btn-record').textContent = '🎙️ 60s 开口录音'; }
 function paintTimer() { $('timer-num').textContent = `${state.recRemain}s`; const f = $('timer-fill'); f.style.width = `${Math.max(0, (state.recRemain / 60) * 100)}%`; f.style.background = state.recRemain > 25 ? 'var(--pine)' : state.recRemain > 10 ? 'var(--gold)' : 'var(--brick)'; }
 
-function closeModals() { ['scout-modal', 'bank-modal', 'config-modal'].forEach(id => $(id).classList.add('hidden')); }
+function closeModals() { ['scout-modal', 'bank-modal', 'config-modal', 'manual-modal'].forEach(id => $(id).classList.add('hidden')); }
 window.closeModals = closeModals;
 
 function setRightTab(which) {

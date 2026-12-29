@@ -15,7 +15,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from core.providers import call_structured_json
-from core.storage import LEVEL_LABELS, get_node, load_workspace, save_workspace
+from core.storage import LEVEL_LABELS, get_active_sub_question, get_node, load_workspace, save_workspace
 
 REVEAL_TRIGGERS = ("不理解", "直接点透", "提示", "不会", "卡住了", "跳过", "过")
 
@@ -203,6 +203,7 @@ def _mock_evaluate(
     teach_backfill: bool,
     buzz_traps: list[dict[str, str]],
     ladder_step: int,
+    active_sq: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Deterministic zero-cost offline evaluator supporting Q2/Q3/Q5/Q7."""
     prev_rubric = node.get("rubric") or {}
@@ -268,6 +269,10 @@ def _mock_evaluate(
         }
 
     if force_reveal:
+        ref_excerpt = ""
+        if active_sq and str(active_sq.get("reference_answer") or "").strip():
+            clean_ref = str(active_sq["reference_answer"]).strip().replace("\n\n", "\n")
+            ref_excerpt = f"\n\n📖 手册参考要点：\n{clean_ref[:420]}" + ("…" if len(clean_ref) > 420 else "")
         return {
             "ack": "卡住很正常，切入逃生门给你用大白话直接点透（离线演示模式）。",
             "candidate_questions": ["用你自己的话回我 1 句：这里最容易翻车的那一个点是什么、靠什么兜住？"],
@@ -276,6 +281,7 @@ def _mock_evaluate(
                 f"1. 先抓核心：{node['title']} 不是为了堆名词，而是守住业务底线。\n"
                 f"2. 锚定证据：面的时候把 {'、'.join(anchors[:3]) or '核心实现与数据'} 带出来。\n"
                 "3. 兜底铁律：别只讲正常路径——主动补上并发冲突、异常重试、监控指标或回滚手段。"
+                f"{ref_excerpt}"
             ),
             "rubric": {
                 "principle_ok": bool(prev_rubric.get("principle_ok")),
@@ -369,11 +375,32 @@ def run_drill_turn(
     is_oral_final: bool = False,
     teach_backfill: bool = False,
     persona: str = "architect",
+    sub_qid: str = "",
 ) -> dict[str, Any]:
     data = load_workspace(workspace_id)
     node = get_node(data, node_id)
     if node is None:
         raise KeyError(f"未找到节点: {node_id}")
+
+    if sub_qid.strip():
+        for sq in node.get("sub_questions") or []:
+            if str(sq.get("qid") or "") == sub_qid.strip():
+                node["active_qid"] = sub_qid.strip()
+                node["opening_question"] = str(sq.get("question") or sq.get("title") or "")
+                break
+    active_sq = get_active_sub_question(node)
+    sq_block = ""
+    if active_sq:
+        ref_digest = str(active_sq.get("reference_answer") or "").strip()[:700]
+        sq_block = (
+            f"\n当前正在拷问的具体子题：[{active_sq.get('qid')}] {active_sq.get('title')}\n"
+            f"子题原问：{active_sq.get('question')}\n"
+            + (
+                f"内部判卷标准参考（严禁在非 force_reveal 时直接剧透原文，平时据此抓候选人漏掉的源码类名、边界和取舍；仅当 force_reveal=True 时将核心结论+实例浓缩进 reveal_explanation）：\n{ref_digest}\n"
+                if ref_digest
+                else ""
+            )
+        )
 
     prev_level = int(node.get("level", 0))
     stuck_turns = int(node.get("stuck_turns", 0))
@@ -400,6 +427,7 @@ def run_drill_turn(
         f"当前节点：[{node['id']}] {node['title']}（档位：{tier_zone}）\n"
         f"证据契约：{node.get('evidence_contract') or '详见锚点'}\n"
         f"核心证据锚点：{', '.join(node.get('anchors', []))}\n"
+        f"{sq_block}"
         f"当前掌握度：Lv.{prev_level}/5（{LEVEL_LABELS.get(prev_level, '')}），追问阶梯进度：{ladder_step + 1}/{max(1, len(ladder))}\n"
         f"建议下一阶梯切口：{ladder_hint or '自由深挖'}\n"
         f"+1级补课参考包：{backfill_pack}\n"
@@ -420,6 +448,7 @@ def run_drill_turn(
             teach_backfill=teach_backfill,
             buzz_traps=buzz_traps,
             ladder_step=ladder_step,
+            active_sq=active_sq,
         )
     else:
         result = call_structured_json(
@@ -443,6 +472,11 @@ def run_drill_turn(
         "honesty_ok": bool(result.get("rubric", {}).get("honesty_ok", True)),
     }
     score = max(0, min(100, int(result.get("estimated_score") or 0)))
+
+    if active_sq and user_answer.strip() and not explicit_reveal and not teach_backfill:
+        active_sq["practiced"] = True
+        prev_best = int(active_sq.get("best_score") or 0)
+        active_sq["best_score"] = max(prev_best, score)
 
     if not node.get("before_answer") and user_answer.strip() and not explicit_reveal and not teach_backfill:
         node["before_answer"] = user_answer.strip()

@@ -108,6 +108,31 @@ def _ensure_node_defaults(node: dict[str, Any]) -> None:
     node.setdefault("escalation_ladder", [])
     node.setdefault("backfill_pack", {})
     node.setdefault("ladder_step", 0)
+    node.setdefault("topic_overview", "")
+    node.setdefault("my_topic_reflection", "")
+    node.setdefault("sub_questions", [])
+    if isinstance(node.get("sub_questions"), list) and node["sub_questions"]:
+        valid_qids: list[str] = []
+        for idx, sq in enumerate(node["sub_questions"], start=1):
+            if not isinstance(sq, dict):
+                continue
+            sq.setdefault("qid", f"{node.get('id', 'N')}-Q{idx:02d}")
+            sq.setdefault("title", f"子题 {idx}")
+            sq.setdefault("question", sq.get("title", ""))
+            sq.setdefault("my_reflection", "")
+            sq.setdefault("reference_answer", "")
+            sq.setdefault("source_anchors", [])
+            sq["practiced"] = bool(sq.get("practiced", False))
+            sq.setdefault("best_score", None)
+            valid_qids.append(str(sq["qid"]))
+        if not node.get("active_qid") or str(node.get("active_qid")) not in valid_qids:
+            node["active_qid"] = valid_qids[0] if valid_qids else ""
+        if not str(node.get("opening_question") or "").strip():
+            active_sq = get_active_sub_question(node)
+            if active_sq:
+                node["opening_question"] = str(active_sq.get("question") or "")
+    else:
+        node.setdefault("active_qid", "")
     node.setdefault("before_answer", "")
     node.setdefault("before_score", None)
     node.setdefault("after_score", None)
@@ -123,6 +148,107 @@ def _ensure_node_defaults(node: dict[str, Any]) -> None:
         },
     )
     node.setdefault("history", [])
+
+
+def get_active_sub_question(node: dict[str, Any]) -> dict[str, Any] | None:
+    sub_qs = node.get("sub_questions") or []
+    if not sub_qs:
+        return None
+    active_qid = str(node.get("active_qid") or "")
+    for sq in sub_qs:
+        if str(sq.get("qid") or "") == active_qid:
+            return sq
+    return sub_qs[0]
+
+
+def select_node_question(
+    workspace_id: str | None,
+    node_id: str,
+    qid: str,
+    reset_chat: bool = False,
+) -> dict[str, Any]:
+    data = load_workspace(workspace_id)
+    node = get_node(data, node_id)
+    if node is None:
+        raise KeyError(f"未找到节点: {node_id}")
+    sub_qs = node.get("sub_questions") or []
+    target_idx = -1
+    target_sq: dict[str, Any] | None = None
+    for idx, sq in enumerate(sub_qs, start=1):
+        if str(sq.get("qid") or "") == qid:
+            target_idx = idx
+            target_sq = sq
+            break
+    if target_sq is None:
+        raise KeyError(f"节点 {node_id} 下未找到子题: {qid}")
+
+    node["active_qid"] = str(target_sq["qid"])
+    node["opening_question"] = str(target_sq.get("question") or target_sq.get("title") or "")
+    node["stuck_turns"] = 0
+    if reset_chat:
+        node["history"] = []
+    elif node.get("history"):
+        node["history"].append(
+            {
+                "role": "interviewer",
+                "ack": f"🎯 已切换至本关第 {target_idx}/{len(sub_qs)} 题：{target_sq.get('title', '')}",
+                "next_question": node["opening_question"],
+                "reveal_explanation": "",
+                "score": None,
+            }
+        )
+    save_workspace(data["workspace_id"], data)
+    return {"workspace_id": data["workspace_id"], "node": node}
+
+
+def save_node_reflection(
+    workspace_id: str | None,
+    node_id: str,
+    my_topic_reflection: str | None = None,
+    qid: str | None = None,
+    my_reflection: str | None = None,
+) -> dict[str, Any]:
+    data = load_workspace(workspace_id)
+    node = get_node(data, node_id)
+    if node is None:
+        raise KeyError(f"未找到节点: {node_id}")
+    if my_topic_reflection is not None:
+        node["my_topic_reflection"] = str(my_topic_reflection)
+    if my_reflection is not None:
+        sub_qs = node.get("sub_questions") or []
+        target_qid = str(qid or node.get("active_qid") or "")
+        for sq in sub_qs:
+            if str(sq.get("qid") or "") == target_qid:
+                sq["my_reflection"] = str(my_reflection)
+                break
+    save_workspace(data["workspace_id"], data)
+    return {"workspace_id": data["workspace_id"], "node": node}
+
+
+def read_node_manual(workspace_id: str | None, node_id: str) -> dict[str, Any]:
+    from core.prep_importer import redact_pii
+
+    data = load_workspace(workspace_id)
+    node = get_node(data, node_id)
+    if node is None:
+        raise KeyError(f"未找到节点: {node_id}")
+    doc_path = str(node.get("doc_path") or "").strip()
+    if not doc_path:
+        raise ValueError("该关卡暂未关联本地复盘手册")
+    resolved = Path(doc_path).resolve()
+    raw_str = str(resolved)
+    blocked_markers = ("_敏感", ".ssh", ".aws", ".env", "id_rsa", "credentials")
+    if any(m in raw_str for m in blocked_markers):
+        raise ValueError("安全策略拦截：禁止读取敏感路径")
+    if resolved.suffix.lower() != ".md" or not resolved.is_file():
+        raise ValueError(f"手册文件不存在或非 Markdown：{resolved.name}")
+    content = redact_pii(resolved.read_text(encoding="utf-8", errors="ignore"))
+    return {
+        "node_id": node["id"],
+        "title": node["title"],
+        "doc_path": resolved.name,
+        "content": content,
+    }
 
 
 def save_workspace(workspace_id: str | None, data: dict[str, Any]) -> Path:

@@ -14,7 +14,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from core import db, harness, ingestor, probes, providers, scout, storage  # noqa: E402
+from core import db, harness, ingestor, prep_importer, probes, providers, scout, storage  # noqa: E402
 import server  # noqa: E402
 
 _pc_spec = importlib.util.spec_from_file_location(
@@ -215,6 +215,109 @@ class TestHarnessV02(unittest.TestCase):
                 storage.DEMO_FILE = orig_demo
 
 
+class TestMultiQuestionAndManualEngine(unittest.TestCase):
+    def test_redact_pii_and_markdown_parser(self) -> None:
+        fake_phone = "".join(["138", "0013", "8000"])
+        fake_email = "".join(["dev", "@", "corp", ".cn"])
+        fake_ip = ".".join(["192", "168", "1", "9"])
+        redacted = prep_importer.redact_pii(f"tel={fake_phone} mail={fake_email} ip={fake_ip}")
+        self.assertNotIn(fake_phone, redacted)
+        self.assertNotIn(fake_email, redacted)
+        self.assertNotIn(fake_ip, redacted)
+
+        sample_md = (
+            "## 三、核心问答\n"
+            "### Q1. 为什么拆成订单与支付两个服务？\n"
+            "订单管履约，支付管真实资金结果，通过 `PaymentLog` 与状态机保持最终一致。\n\n"
+            "### Q2. 用户支付成功但回调迟到怎么办？\n"
+            "落流水后自动原路退款并进对账队列，禁止直接丢弃。\n"
+        )
+        qs = prep_importer.extract_questions_from_markdown(sample_md, "DEMO")
+        self.assertEqual(len(qs), 2)
+        self.assertEqual(qs[0]["qid"], "DEMO-Q01")
+        self.assertIn("PaymentLog", qs[0]["reference_answer"])
+        self.assertIn("原路退款", qs[1]["reference_answer"])
+
+    def test_select_reflection_drill_and_manual_endpoints(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            temp_demo = tmp_dir / "demo.json"
+            orig_demo = storage.DEMO_FILE
+            temp_md = tmp_dir / "safe_manual.md"
+            temp_md.write_text("# 架构手册\n\n联系方式 10086\n", encoding="utf-8")
+
+            demo_data = json.loads(orig_demo.read_text(encoding="utf-8"))
+            demo_data["nodes"][0]["doc_path"] = str(temp_md)
+            temp_demo.write_text(json.dumps(demo_data, ensure_ascii=False), encoding="utf-8")
+            storage.DEMO_FILE = temp_demo
+            try:
+                # Select sub-question 2
+                st, sel = server.dispatch_api(
+                    "POST",
+                    "/api/node/select_question",
+                    {},
+                    {"workspace_id": "demo", "node_id": "DEMO-B1", "qid": "DEMO-B1-Q02"},
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(sel["node"]["active_qid"], "DEMO-B1-Q02")
+
+                # Save reflection
+                st, ref = server.dispatch_api(
+                    "POST",
+                    "/api/node/reflection",
+                    {},
+                    {
+                        "workspace_id": "demo",
+                        "node_id": "DEMO-B1",
+                        "qid": "DEMO-B1-Q02",
+                        "my_reflection": "尾差兜在最后一项 OrderItem。",
+                    },
+                )
+                self.assertEqual(st, 200)
+                sq2 = next(q for q in ref["node"]["sub_questions"] if q["qid"] == "DEMO-B1-Q02")
+                self.assertEqual(sq2["my_reflection"], "尾差兜在最后一项 OrderItem。")
+
+                # Drill turn marks sub-question practiced & records best_score
+                st, turn = server.dispatch_api(
+                    "POST",
+                    "/api/drill/turn",
+                    {},
+                    {
+                        "workspace_id": "demo",
+                        "node_id": "DEMO-B1",
+                        "sub_qid": "DEMO-B1-Q02",
+                        "answer": "前 N-1 项按比例舍入，最后一项用总优惠减已分摊兜底，确保 DiscountAllocator 总账守恒。",
+                        "provider_id": "mock",
+                    },
+                )
+                self.assertEqual(st, 200)
+                sq2_after = next(q for q in turn["node"]["sub_questions"] if q["qid"] == "DEMO-B1-Q02")
+                self.assertTrue(sq2_after["practiced"])
+                self.assertGreater(sq2_after["best_score"], 0)
+
+                # Safe manual read succeeds
+                st, man = server.dispatch_api(
+                    "GET",
+                    "/api/node/manual",
+                    {"workspace_id": ["demo"], "node_id": ["DEMO-B1"]},
+                )
+                self.assertEqual(st, 200)
+                self.assertIn("架构手册", man["content"])
+
+                # Sensitive path rejected
+                demo_data["nodes"][0]["doc_path"] = str(tmp_dir / ".env")
+                (tmp_dir / ".env").write_text("SECRET=1", encoding="utf-8")
+                temp_demo.write_text(json.dumps(demo_data, ensure_ascii=False), encoding="utf-8")
+                st_bad, _ = server.dispatch_api(
+                    "GET",
+                    "/api/node/manual",
+                    {"workspace_id": ["demo"], "node_id": ["DEMO-B1"]},
+                )
+                self.assertEqual(st_bad, 400)
+            finally:
+                storage.DEMO_FILE = orig_demo
+
+
 class TestPrivacyAndPersonalIsolation(unittest.TestCase):
     def test_opensource_files_pass_privacy_gate(self) -> None:
         hits = privacy_check.scan_repo(ROOT_DIR)
@@ -223,11 +326,14 @@ class TestPrivacyAndPersonalIsolation(unittest.TestCase):
     def test_personal_workspace_intact(self) -> None:
         if storage.PERSONAL_FILE.exists():
             ws = storage.load_workspace("personal")
-            b1 = storage.get_node(ws, "B1")
-            a6 = storage.get_node(ws, "A6")
-            self.assertEqual(b1["level"], 3)
-            self.assertEqual(len(b1["escalation_ladder"]), 4)
-            self.assertEqual(a6["tier_zone"], "stretch_plus_one")
+            b01 = storage.get_node(ws, "B01")
+            b02 = storage.get_node(ws, "B02")
+            a01 = storage.get_node(ws, "A01")
+            self.assertGreaterEqual(len(b01["sub_questions"]), 16)
+            self.assertEqual(b02["level"], 3)
+            self.assertEqual(len(b02["escalation_ladder"]), 4)
+            self.assertGreaterEqual(len(b02["sub_questions"]), 13)
+            self.assertEqual(a01["tier_zone"], "stretch_plus_one")
 
 
 if __name__ == "__main__":

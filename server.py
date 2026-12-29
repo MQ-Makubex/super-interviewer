@@ -25,7 +25,10 @@ from core.providers import ProviderError, detect_providers, ping_provider  # noq
 from core.storage import (  # noqa: E402
     available_workspaces,
     load_workspace,
+    read_node_manual,
+    save_node_reflection,
     save_provider_config,
+    select_node_question,
 )
 
 WEB_DIR = ROOT_DIR / "web"
@@ -81,8 +84,44 @@ def dispatch_api(
                 is_oral_final=bool(body.get("is_oral_final", False)),
                 teach_backfill=bool(body.get("teach_backfill", False)),
                 persona=str(body.get("persona") or "architect"),
+                sub_qid=str(body.get("sub_qid") or ""),
             )
             return HTTPStatus.OK, result
+
+        # Multi-question playlist, reflection & manual viewer
+        if method == "POST" and path == "/api/node/select_question":
+            node_id = str(body.get("node_id") or "").strip()
+            qid = str(body.get("qid") or "").strip()
+            if not node_id or not qid:
+                return HTTPStatus.BAD_REQUEST, {"error": "缺少 node_id 或 qid"}
+            res = select_node_question(
+                workspace_id=body.get("workspace_id"),
+                node_id=node_id,
+                qid=qid,
+                reset_chat=bool(body.get("reset_chat", False)),
+            )
+            return HTTPStatus.OK, res
+
+        if method == "POST" and path == "/api/node/reflection":
+            node_id = str(body.get("node_id") or "").strip()
+            if not node_id:
+                return HTTPStatus.BAD_REQUEST, {"error": "缺少 node_id"}
+            res = save_node_reflection(
+                workspace_id=body.get("workspace_id"),
+                node_id=node_id,
+                my_topic_reflection=body.get("my_topic_reflection"),
+                qid=body.get("qid"),
+                my_reflection=body.get("my_reflection"),
+            )
+            return HTTPStatus.OK, res
+
+        if method == "GET" and path == "/api/node/manual":
+            ws_id = (query.get("workspace_id") or [None])[0]
+            node_id = (query.get("node_id") or [""])[0].strip()
+            if not node_id:
+                return HTTPStatus.BAD_REQUEST, {"error": "缺少 node_id"}
+            res = read_node_manual(workspace_id=ws_id, node_id=node_id)
+            return HTTPStatus.OK, res
 
         # Q0 + Q1 + Q4 + Q5: Two-step scout & evidence preview
         if method == "POST" and path == "/api/scout/preview":
