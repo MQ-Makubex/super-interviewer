@@ -28,6 +28,8 @@ This file is the single source of truth for any AI coding agent (Codex, Antigrav
 5. **Do Not Break Existing Tests or Reset User Sandbox State**:
    - `web/index.html` must track `state.renderedSandboxNodeId` so sending a chat message or receiving an API error never resets sliders/toggles in the active sandbox.
    - All `tests/` must pass on both Python 3.7 and 3.9+.
+6. **Pragmatic `+1 Tier` Stretch Coaching (Not Rigid Policing)**:
+   - The `honesty_ok` gate blocks unanchored, `+2 tier` fabrications that will collapse under follow-up, **not** reasonable `+1 tier` framing. When evaluating or designing stretch-framing features (see `Q5` in `docs/ROADMAP.md`), explicitly tag `+1 tier` backfill mode and coach the candidate through missing production cues (metrics, incidents, rollback plans) until the capability is genuinely learned.
 
 ## 3. 30-Second Handoff SOP (For Any New Agent / Account)
 

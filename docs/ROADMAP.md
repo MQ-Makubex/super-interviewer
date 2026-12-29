@@ -11,10 +11,12 @@
 
 ---
 
-## V0.2 High-Priority Focus: Question Generation Quality Engine (`Q1`–`Q7`)
+## V0.2 High-Priority Focus: Question Generation Quality & +1 Stretch Coaching (`Q0`–`Q7`)
 
-The value of Super Interviewer is bounded directly by the **sharpness of its generated questions**. Each slice below is independently grabbable by any model or contributor:
+The value of Super Interviewer is bounded directly by the **sharpness of its generated questions** and its ability to turn a candidate's **`+1 tier` stretch goal into real interview-ready mastery**. Each slice below is independently grabbable by any model or contributor:
 
+- [ ] **`Q0` Domain Rubric & Live Interview Intelligence Retrieval**  
+  Do NOT build or scrape generic static trivia/rote-memorization banks. Instead, run targeted web retrieval for the target role/domain's **recent deep-dive interview questions, real-world production postmortems, and architecture rubrics**, then **graft those external hard-core traps directly onto the candidate's own local codebase** so prep breaks out of the "only knows my own repo" blind spot.
 - [ ] **`Q1` Static Vulnerability & Smell Probe (`core/probes.py`)**  
   Scan repo files with lightweight regex/AST rules for real interview-worthy smells: `@Transactional` containing remote RPC/MQ calls, floating-point money calculations, empty `catch` blocks, read-modify-write status updates without `WHERE` guards, unbounded thread pools, missing request idempotency keys, FP16 AMP risks. Feed exact file/line evidence into the question generator.
 - [ ] **`Q2` Pre-Compiled 4-Tier Probe Tree**  
@@ -23,8 +25,11 @@ The value of Super Interviewer is bounded directly by the **sharpness of its gen
   Detect generic buzzwords in candidate answers ("distributed lock", "idempotency", "double-delete", "high accuracy", "microservices") and force a concrete next-layer follow-up (e.g., lock expiry, clock skew, fencing token, failure mode, baseline metric).
 - [ ] **`Q4` Git Troubleshooting Archaeology (`git log` Read-Only)**  
   Inspect commit messages containing `fix`, `hotfix`, `revert`, `timeout`, `overflow`, `race`, or `OOM` (read-only, redacted) to synthesize authentic postmortem debugging questions grounded in bugs the candidate actually fought.
-- [ ] **`Q5` Resume Claim vs. Code Evidence Cross-Examiner**  
-  Allow optional pasting of resume bullet points alongside a local repo; highlight claims lacking direct evidence in code (high-risk bluff zones) and prioritize probing those gaps.
+- [ ] **`Q5` `+1 Tier` Stretch Framing & Backfill Teaching Coach**  
+  Replace rigid zero-packaging policing with a pragmatic **3-tier coaching protocol**:
+  - `🟢 Grounded Core`: 100% backed by existing repo code — drill speed, clarity, and deep edge cases.
+  - `🟡 +1 Tier Stretch Zone` (allowed & actively coached): step up by **one reasonable tier** across role (*module dev → end-to-end owner*), stage (*offline/small-traffic → full production loop*), or scale (*normal load → 5–10x concurrency*). Run a 3-step teaching loop: **(1) Gap Blueprint** (pinpoint the exact 3 production cues interviewers probe: monitoring metrics, realistic incidents, rollback runbooks) → **(2) Sandbox Backfill & Metric Calibration** (teach the missing capability on top of the candidate's real code with sane order-of-magnitude numbers) → **(3) 3-Layer Anti-Bluff Stress Test** until the stretched 30% becomes genuine internalized competence.
+  - `🔴 +2 Tier Unanchored Fabrication Circuit Breaker`: only halt when a claim jumps too far with zero foundation, and immediately propose a safer `+1 tier` alternative framing.
 - [ ] **`Q6` Interviewer Persona Lenses**  
   Switchable strict personas with distinct rubrics: `Enterprise Architect (stability & compliance)`, `High-Concurrency Tech Lead (locks & SLOs)`, `Applied AI / Cost Lead (VRAM, latency, licensing, offline vs prod honesty)`, and `CTO / Product ROI Final Round`.
 - [ ] **`Q7` Generate-Critique-Select Quality Gate + Real Question Flywheel**  
