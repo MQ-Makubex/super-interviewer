@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "workspace_id": "demo",
+  "title": "开源示例库（FlashMall 电商 + VisionEdge 边缘质检）",
+  "updated_at": "2026-12-29 18:10",
+  "sessions_count": 0,
+  "honesty_rules": [
+    "示例库仅用于展示开源训练舱闭环：请如实区分“生产已验证”与“离线原型/设计建议”。"
+  ],
+  "nodes": [
+    {
+      "id": "DEMO-B1",
+      "track": "B",
+      "title": "FlashMall 三级交易模型与尾差守恒",
+      "anchors": ["CheckoutService", "Trade/Order/OrderItem", "DiscountAllocator"],
+      "doc_path": "",
+      "opening_question": "如果买家一次合买 A 店 3 件商品 + B 店 1 件商品并用了 A 店满 300 减 10 券，为什么建议拆成 Trade / Order / OrderItem 三层而不是一张表？",
+      "sandbox_type": "calc",
+      "sandbox_spec": {
+        "kind": "calc",
+        "calc_mode": "split_penny",
+        "title": "FlashMall 三级拆单与尾差守恒沙盘"
+      },
+      "level": 0,
+      "last_practiced_at": null,
+      "next_review_at": null,
+      "notes": "虚构开源示例：演示拆单与除不尽尾差沙盘"
+    },
+    {
+      "id": "DEMO-B2",
+      "track": "B",
+      "title": "FlashMall 支付回调 vs 超时取消竞态",
+      "anchors": ["PaymentCallbackHandler", "TimeoutCancelJob", "条件更新", "幂等流水表"],
+      "doc_path": "",
+      "opening_question": "支付回调和 30 分钟超时取消任务在同一秒撞上订单，你的 SQL 和状态机怎么防“钱收了但订单被取消”？",
+      "sandbox_type": "fault_lab",
+      "sandbox_spec": {
+        "kind": "fault_lab",
+        "title": "FlashMall 并发竞态故障实验台",
+        "chain": ["支付网关回调", "验签/幂等表", "SQL 条件更新", "迟到退款闭环"],
+        "faults": [
+          {
+            "label": "回调与超时取消同秒撞车",
+            "prompt": "支付回调和超时取消任务同一秒执行，SQL 怎么写才能保证绝对只有一个赢？",
+            "naive": "查出来状态是 UNPAID 再无条件 UPDATE，后提交线程覆写前一个结果。",
+            "guarded": "执行 UPDATE orders SET status='PAID' WHERE id=? AND status='UNPAID'，仅影响 1 行的线程推进。"
+          },
+          {
+            "label": "已取消单收到迟到支付回调",
+            "prompt": "订单已经取消释放了库存，外部渠道的迟到成功通知才到，你怎么处理才不丢钱？",
+            "naive": "看到已取消就丢弃通知，客户扣款无处对账。",
+            "guarded": "落流水并自动发起原路退款补偿任务，写入对账告警队列。"
+          }
+        ]
+      },
+      "level": 0,
+      "last_practiced_at": null,
+      "next_review_at": null,
+      "notes": "虚构开源示例：演示故障注入实验台"
+    },
+    {
+      "id": "DEMO-A1",
+      "track": "A",
+      "title": "VisionEdge 边缘 GPU FP16 溢出排障",
+      "anchors": ["GradScaler", "FP32 训练", "FP16/ONNX 推理", "15GB 显存预算"],
+      "doc_path": "",
+      "opening_question": "在老一代显卡上开 AMP FP16 训练时，指标几轮后彻底不动了——你怎么区分“学习率没调好”和“数值梯度溢出”？",
+      "sandbox_type": "calc",
+      "sandbox_spec": {
+        "kind": "calc",
+        "calc_mode": "gpu_precision",
+        "title": "VisionEdge 边缘 GPU 显存与溢出沙盘"
+      },
+      "level": 0,
+      "last_practiced_at": null,
+      "next_review_at": null,
+      "notes": "虚构开源示例：演示显存水位与溢出沙盘"
+    },
+    {
+      "id": "DEMO-A2",
+      "track": "A",
+      "title": "VisionEdge 两级漏斗与多模型加权投票",
+      "anchors": ["FastDetector", "3-Model Voting", "阈值 0.6", "算力成本账"],
+      "doc_path": "",
+      "opening_question": "如果全量视频帧直接调大模型复核，GPU 账单会爆；只靠轻量检测器又误报太多。两级漏斗该怎么设计权重与解耦队列？",
+      "sandbox_type": "calc",
+      "sandbox_spec": {
+        "kind": "calc",
+        "calc_mode": "funnel_vote",
+        "title": "VisionEdge 两级漏斗与投票阈值沙盘"
+      },
+      "level": 0,
+      "last_practiced_at": null,
+      "next_review_at": null,
+      "notes": "虚构开源示例：演示漏斗算力与投票阈值沙盘"
+    }
+  ],
+  "jd_sprints": [],
+  "blind_spots": []
+}

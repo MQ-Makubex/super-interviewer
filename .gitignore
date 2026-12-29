@@ -1,0 +1,24 @@
+# 个人真实备战数据与本机配置（绝对不提交到公开仓库）
+private/
+state/
+.env
+.env.*
+*.db
+*.sqlite
+*.sqlite3
+
+# Python & Node 缓存
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+node_modules/
+dist/
+build/
+
+# 系统与编辑器文件
+.DS_Store
+*.log
+*.swp
+dashboard.html

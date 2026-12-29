@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+
+echo "[pre-commit] Running privacy gate..."
+python3 scripts/privacy_check.py
+
+echo "[pre-commit] Running unit tests..."
+python3 -m unittest discover -s tests
