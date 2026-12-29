@@ -264,49 +264,65 @@ def build_claude_command(
     prompt: str,
     system_prompt: str,
     schema: dict[str, Any],
+    enable_web_search: bool = False,
 ) -> list[str]:
     """Build official non-interactive `claude -p` command preserving subscription auth.
 
     Deliberately does NOT pass `--bare` so local OAuth/keychain subscription sessions remain active.
+    When `enable_web_search=True`, allows read-only `WebSearch,WebFetch` tools only.
     """
-    return [
+    cmd = [
         claude_bin,
         "-p",
         prompt,
         "--system-prompt",
         system_prompt,
-        "--tools",
-        "",
-        "--no-session-persistence",
-        "--output-format",
-        "json",
-        "--json-schema",
-        json.dumps(schema, ensure_ascii=False),
     ]
+    if enable_web_search:
+        cmd.extend(["--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch"])
+    else:
+        cmd.extend(["--tools", ""])
+    cmd.extend(
+        [
+            "--no-session-persistence",
+            "--output-format",
+            "json",
+            "--json-schema",
+            json.dumps(schema, ensure_ascii=False),
+        ]
+    )
+    return cmd
 
 
 def build_codex_command(
     codex_bin: str,
     schema_path: str,
     output_path: str,
+    enable_web_search: bool = False,
 ) -> list[str]:
     """Build official non-interactive `codex exec` command reading prompt from stdin.
 
     Passes `--ignore-user-config` so stale custom model overrides in config.toml
     do not break ChatGPT subscription auth stored in CODEX_HOME.
+    When `enable_web_search=True`, places top-level `--search` before `exec`.
     """
-    return [
-        codex_bin,
-        "exec",
-        "--ignore-user-config",
-        "--skip-git-repo-check",
-        "--ephemeral",
-        "--output-schema",
-        schema_path,
-        "-o",
-        output_path,
-        "-",
-    ]
+    cmd = [codex_bin]
+    if enable_web_search:
+        cmd.append("--search")
+    cmd.extend(
+        [
+            "exec",
+            "--ignore-user-config",
+            "--skip-git-repo-check",
+            "--ephemeral",
+            "--output-schema",
+            schema_path,
+            "-o",
+            output_path,
+            "-",
+        ]
+    )
+    return cmd
 
 
 def build_cursor_command(cursor_bin: str, prompt: str) -> list[str]:
@@ -359,7 +375,13 @@ def call_structured_json(
     user_prompt: str,
     schema: dict[str, Any],
     timeout_sec: int = 120,
+    enable_web_search: bool = False,
 ) -> dict[str, Any]:
+    web_hint = (
+        "\n\n【联网侦察要求】请先使用你的内置联网搜索能力查询该细分行业近半年深水区面经与生产故障复盘，再输出严格 JSON。"
+        if enable_web_search
+        else ""
+    )
     if provider_id == "agy-cli":
         agy_bin = find_cli("agy")
         if not agy_bin:
@@ -369,7 +391,7 @@ def call_structured_json(
                 "，然后运行一次 agy 完成 Google 账号登录"
             )
         full_prompt = (
-            f"{system_prompt}\n\n{user_prompt}\n\n"
+            f"{system_prompt}\n\n{user_prompt}{web_hint}\n\n"
             f"请严格只输出符合以下 JSON Schema 的单个 JSON 对象，不要附加解释：\n"
             f"{json.dumps(schema, ensure_ascii=False)}"
         )
@@ -383,7 +405,13 @@ def call_structured_json(
         claude_bin = find_cli("claude")
         if not claude_bin:
             raise ProviderError("未检测到本机 claude CLI，请先安装并登录 Claude Code")
-        cmd = build_claude_command(claude_bin, user_prompt, system_prompt, schema)
+        cmd = build_claude_command(
+            claude_bin,
+            user_prompt + web_hint,
+            system_prompt,
+            schema,
+            enable_web_search=enable_web_search,
+        )
         proc = _run_subprocess(cmd, timeout_sec)
         if proc.returncode != 0:
             raise ProviderError(_friendly_claude_error(proc.stderr or proc.stdout, proc.returncode))
@@ -399,8 +427,13 @@ def call_structured_json(
             Path(schema_file).write_text(
                 json.dumps(schema, ensure_ascii=False, indent=2), encoding="utf-8"
             )
-            cmd = build_codex_command(codex_bin, schema_file, out_file)
-            stdin_payload = f"{system_prompt}\n\n{user_prompt}"
+            cmd = build_codex_command(
+                codex_bin,
+                schema_file,
+                out_file,
+                enable_web_search=enable_web_search,
+            )
+            stdin_payload = f"{system_prompt}\n\n{user_prompt}{web_hint}"
             proc = _run_subprocess(cmd, timeout_sec, stdin_text=stdin_payload)
             if proc.returncode != 0:
                 err = (proc.stderr or proc.stdout or "").strip()
@@ -414,7 +447,7 @@ def call_structured_json(
         if not cursor_bin:
             raise ProviderError("未检测到本机 cursor-agent CLI")
         full_prompt = (
-            f"{system_prompt}\n\n{user_prompt}\n\n"
+            f"{system_prompt}\n\n{user_prompt}{web_hint}\n\n"
             f"请严格只输出符合以下 JSON Schema 的单个 JSON 对象，不要附加解释：\n"
             f"{json.dumps(schema, ensure_ascii=False)}"
         )
@@ -429,7 +462,7 @@ def call_structured_json(
         if not gemini_bin:
             raise ProviderError("未检测到本机 gemini CLI，请先安装并登录 Gemini CLI")
         full_prompt = (
-            f"{system_prompt}\n\n{user_prompt}\n\n"
+            f"{system_prompt}\n\n{user_prompt}{web_hint}\n\n"
             f"请严格只输出符合以下 JSON Schema 的 JSON 对象，不要附加解释：\n"
             f"{json.dumps(schema, ensure_ascii=False)}"
         )

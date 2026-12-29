@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""Super Interviewer V0.1 — Zero-dependency local HTTP server.
-
-Start with:
-    python3 server.py
-Then open:
-    http://127.0.0.1:8765
-"""
+"""Super Interviewer V0.2 — Zero-dependency local HTTP server."""
 
 from __future__ import annotations
 
@@ -24,7 +18,8 @@ ROOT_DIR = Path(__file__).resolve().parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from core.harness import run_drill_turn  # noqa: E402
+from core import db, scout  # noqa: E402
+from core.harness import list_personas, run_drill_turn  # noqa: E402
 from core.ingestor import generate_jd_sprint, ingest_local_repo  # noqa: E402
 from core.providers import ProviderError, detect_providers, ping_provider  # noqa: E402
 from core.storage import (  # noqa: E402
@@ -36,12 +31,20 @@ from core.storage import (  # noqa: E402
 WEB_DIR = ROOT_DIR / "web"
 
 
-def dispatch_api(method: str, path: str, query: dict[str, list[str]], body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
+def dispatch_api(
+    method: str,
+    path: str,
+    query: dict[str, list[str]],
+    body: dict[str, Any] | None = None,
+) -> tuple[int, dict[str, Any]]:
     """Pure request dispatcher used by both HTTP handler and automated tests."""
     body = body or {}
     try:
         if method == "GET" and path == "/api/health":
-            return HTTPStatus.OK, {"ok": True, "version": "0.1.0"}
+            return HTTPStatus.OK, {"ok": True, "version": "0.2.0"}
+
+        if method == "GET" and path == "/api/personas":
+            return HTTPStatus.OK, {"personas": list_personas()}
 
         if method == "GET" and path == "/api/providers":
             return HTTPStatus.OK, detect_providers()
@@ -76,9 +79,76 @@ def dispatch_api(method: str, path: str, query: dict[str, list[str]], body: dict
                 provider_id=str(body.get("provider_id") or "mock"),
                 explicit_reveal=bool(body.get("explicit_reveal", False)),
                 is_oral_final=bool(body.get("is_oral_final", False)),
+                teach_backfill=bool(body.get("teach_backfill", False)),
+                persona=str(body.get("persona") or "architect"),
             )
             return HTTPStatus.OK, result
 
+        # Q0 + Q1 + Q4 + Q5: Two-step scout & evidence preview
+        if method == "POST" and path == "/api/scout/preview":
+            res = scout.preview_evidence(
+                repo_path=str(body.get("repo_path") or ""),
+                resume_text=str(body.get("resume_text") or ""),
+                jd_text=str(body.get("jd_text") or ""),
+            )
+            return HTTPStatus.OK, res
+
+        if method == "POST" and path == "/api/scout/run":
+            res = scout.run_scout_pipeline(
+                workspace_id=body.get("workspace_id"),
+                repo_path=str(body.get("repo_path") or ""),
+                resume_text=str(body.get("resume_text") or ""),
+                jd_text=str(body.get("jd_text") or ""),
+                provider_id=str(body.get("provider_id") or "mock"),
+                use_web_search=bool(body.get("use_web_search", True)),
+                allow_stretch=bool(body.get("allow_stretch", True)),
+            )
+            return HTTPStatus.OK, res
+
+        # SQLite domain question bank
+        if method == "GET" and path == "/api/bank/questions":
+            ws_id = (query.get("workspace_id") or [None])[0]
+            domain = (query.get("domain") or [""])[0]
+            status = (query.get("status") or [""])[0]
+            items = db.list_questions(workspace_id=ws_id, domain=domain, status=status, limit=120)
+            stats = db.get_bank_stats(workspace_id=ws_id)
+            return HTTPStatus.OK, {"questions": items, "stats": stats}
+
+        if method == "POST" and path == "/api/bank/paste":
+            res = scout.ingest_pasted_notes(
+                workspace_id=body.get("workspace_id"),
+                raw_notes=str(body.get("raw_notes") or ""),
+                domain=str(body.get("domain") or ""),
+                provider_id=str(body.get("provider_id") or "mock"),
+                graft_to_workspace=bool(body.get("graft_to_workspace", False)),
+            )
+            return HTTPStatus.OK, res
+
+        if method == "POST" and path == "/api/bank/status":
+            qid = str(body.get("id") or "").strip()
+            new_status = str(body.get("status") or "").strip()
+            if not qid or not new_status:
+                return HTTPStatus.BAD_REQUEST, {"error": "缺少 id 或 status"}
+            updated = db.update_question_status(
+                qid, new_status, workspace_id=body.get("workspace_id")
+            )
+            return HTTPStatus.OK, {
+                "question": updated,
+                "stats": db.get_bank_stats(workspace_id=body.get("workspace_id")),
+            }
+
+        if method == "POST" and path == "/api/bank/graft":
+            qid = str(body.get("id") or "").strip()
+            if not qid:
+                return HTTPStatus.BAD_REQUEST, {"error": "缺少母题 id"}
+            res = scout.graft_question_to_workspace(
+                workspace_id=body.get("workspace_id"),
+                qid=qid,
+                allow_stretch=bool(body.get("allow_stretch", True)),
+            )
+            return HTTPStatus.OK, res
+
+        # Legacy ingest endpoints kept for compatibility
         if method == "POST" and path == "/api/ingest/repo":
             repo_path = str(body.get("repo_path") or "").strip()
             if not repo_path:
@@ -118,7 +188,7 @@ def dispatch_api(method: str, path: str, query: dict[str, list[str]], body: dict
 
 
 class SuperInterviewerHandler(BaseHTTPRequestHandler):
-    server_version = "SuperInterviewer/0.1"
+    server_version = "SuperInterviewer/0.2"
 
     def log_message(self, fmt: str, *args: Any) -> None:
         print(f"[http] {self.address_string()} - {fmt % args}")
@@ -177,11 +247,12 @@ def main() -> None:
     prov = detect_providers()
     avail = [p["id"] for p in prov["providers"] if p["available"]]
     ws_list = [w["id"] for w in available_workspaces()]
+    stats = db.get_bank_stats(workspace_id=ws_list[0] if ws_list else "demo")
 
     print("==========================================================")
-    print("  Super Interviewer V0.1 (Local-First Open-Source Agent)")
+    print("  Super Interviewer V0.2 (Question Quality + +1 Stretch)")
     print(f"  URL       : http://{args.host}:{args.port}")
-    print(f"  Workspaces: {', '.join(ws_list)}")
+    print(f"  Workspaces: {', '.join(ws_list)} | SQLite Bank: {stats['totals']['usable']} Qs")
     print(f"  Providers : {', '.join(avail)} (default: {prov['default_provider']})")
     print("==========================================================")
 

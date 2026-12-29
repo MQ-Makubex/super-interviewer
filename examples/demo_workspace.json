@@ -12,7 +12,11 @@
       "id": "DEMO-B1",
       "track": "B",
       "title": "FlashMall 三级交易模型与尾差守恒",
-      "anchors": ["CheckoutService", "Trade/Order/OrderItem", "DiscountAllocator"],
+      "anchors": [
+        "CheckoutService",
+        "Trade/Order/OrderItem",
+        "DiscountAllocator"
+      ],
       "doc_path": "",
       "opening_question": "如果买家一次合买 A 店 3 件商品 + B 店 1 件商品并用了 A 店满 300 减 10 券，为什么建议拆成 Trade / Order / OrderItem 三层而不是一张表？",
       "sandbox_type": "calc",
@@ -24,20 +28,60 @@
       "level": 0,
       "last_practiced_at": null,
       "next_review_at": null,
-      "notes": "虚构开源示例：演示拆单与除不尽尾差沙盘"
+      "notes": "虚构开源示例：演示拆单与除不尽尾差沙盘",
+      "tier_zone": "grounded",
+      "evidence_contract": "FlashMall CheckoutService / DiscountAllocator",
+      "escalation_ladder": [
+        {
+          "tier": "L1",
+          "question": "为什么合买跨店商品需要 Trade / Order / OrderItem 三层？"
+        },
+        {
+          "tier": "L2",
+          "question": "除不尽的 1 分钱尾差为什么要兜在末项明细而不是动总账？"
+        },
+        {
+          "tier": "L3",
+          "question": "下单并发重试两次怎么防重复创建两笔 Trade？"
+        },
+        {
+          "tier": "L4",
+          "question": "如果流量翻 10 倍，结算流水线哪一步最先卡脖子？"
+        }
+      ],
+      "backfill_pack": {
+        "framing": "以清晰的三层边界与金额守恒不变量为核心陈述。",
+        "metrics": [
+          "总账与明细日对账差异=0",
+          "下单 P95 < 250ms"
+        ],
+        "incident_script": "浮点误差导致部分退款差 1 分，切整数分/末项兜底根治。",
+        "rollback_plan": "保留守恒性质单元测试与灰度开关。"
+      },
+      "ladder_step": 0
     },
     {
       "id": "DEMO-B2",
       "track": "B",
       "title": "FlashMall 支付回调 vs 超时取消竞态",
-      "anchors": ["PaymentCallbackHandler", "TimeoutCancelJob", "条件更新", "幂等流水表"],
+      "anchors": [
+        "PaymentCallbackHandler",
+        "TimeoutCancelJob",
+        "条件更新",
+        "幂等流水表"
+      ],
       "doc_path": "",
       "opening_question": "支付回调和 30 分钟超时取消任务在同一秒撞上订单，你的 SQL 和状态机怎么防“钱收了但订单被取消”？",
       "sandbox_type": "fault_lab",
       "sandbox_spec": {
         "kind": "fault_lab",
         "title": "FlashMall 并发竞态故障实验台",
-        "chain": ["支付网关回调", "验签/幂等表", "SQL 条件更新", "迟到退款闭环"],
+        "chain": [
+          "支付网关回调",
+          "验签/幂等表",
+          "SQL 条件更新",
+          "迟到退款闭环"
+        ],
         "faults": [
           {
             "label": "回调与超时取消同秒撞车",
@@ -56,13 +100,49 @@
       "level": 0,
       "last_practiced_at": null,
       "next_review_at": null,
-      "notes": "虚构开源示例：演示故障注入实验台"
+      "notes": "虚构开源示例：演示故障注入实验台",
+      "tier_zone": "stretch_plus_one",
+      "evidence_contract": "FlashMall PaymentCallbackHandler / TimeoutCancelJob",
+      "escalation_ladder": [
+        {
+          "tier": "L1",
+          "question": "回调与超时取消同秒撞车，SQL 条件更新怎么防互相覆写？"
+        },
+        {
+          "tier": "L2",
+          "question": "订单已取消但收到迟到支付回调，为什么绝不能直接丢弃？"
+        },
+        {
+          "tier": "L3",
+          "question": "多次并发部分退款如何防止累计退超实付金额？"
+        },
+        {
+          "tier": "L4",
+          "question": "如何把单机定时取消任务演进到高可用分布式延迟队列？"
+        }
+      ],
+      "backfill_pack": {
+        "framing": "+1 级准生产视角：补齐分布式扫描防重与日终渠道对账闭环。",
+        "metrics": [
+          "迟到回调自动退款笔数",
+          "渠道账单日差异=0",
+          "回调 P99 < 300ms"
+        ],
+        "incident_script": "测试压测发现并发取消覆写已支付，引入 WHERE status=UNPAID 原子守卫。",
+        "rollback_plan": "异常状态单转入人工对账池，禁止静默丢弃回调。"
+      },
+      "ladder_step": 0
     },
     {
       "id": "DEMO-A1",
       "track": "A",
       "title": "VisionEdge 边缘 GPU FP16 溢出排障",
-      "anchors": ["GradScaler", "FP32 训练", "FP16/ONNX 推理", "15GB 显存预算"],
+      "anchors": [
+        "GradScaler",
+        "FP32 训练",
+        "FP16/ONNX 推理",
+        "15GB 显存预算"
+      ],
       "doc_path": "",
       "opening_question": "在老一代显卡上开 AMP FP16 训练时，指标几轮后彻底不动了——你怎么区分“学习率没调好”和“数值梯度溢出”？",
       "sandbox_type": "calc",
@@ -74,13 +154,48 @@
       "level": 0,
       "last_practiced_at": null,
       "next_review_at": null,
-      "notes": "虚构开源示例：演示显存水位与溢出沙盘"
+      "notes": "虚构开源示例：演示显存水位与溢出沙盘",
+      "tier_zone": "grounded",
+      "evidence_contract": "VisionEdge GradScaler / FP32 训练 / ONNX 推理",
+      "escalation_ladder": [
+        {
+          "tier": "L1",
+          "question": "怎么区分『学习率没调好』和『AMP FP16 梯度溢出』？"
+        },
+        {
+          "tier": "L2",
+          "question": "训练切 FP32 没爆显存的预算账怎么算？"
+        },
+        {
+          "tier": "L3",
+          "question": "导出 ONNX 后怎么验证精度对齐无退化？"
+        },
+        {
+          "tier": "L4",
+          "question": "边缘设备同时跑多个模型如何防显存 OOM 互踢？"
+        }
+      ],
+      "backfill_pack": {
+        "framing": "实证排障：用 GradScaler 日志与显存账说话。",
+        "metrics": [
+          "GradScaler 跳过率=0%",
+          "推理显存 < 3GB / 延迟 < 1.5s"
+        ],
+        "incident_script": "开启 FP16 后召回停滞，查日志定位 NaN 跳过后改 FP32 训练+ONNX 推理。",
+        "rollback_plan": "保留 FP32 推理基线镜像随时对比回退。"
+      },
+      "ladder_step": 0
     },
     {
       "id": "DEMO-A2",
       "track": "A",
       "title": "VisionEdge 两级漏斗与多模型加权投票",
-      "anchors": ["FastDetector", "3-Model Voting", "阈值 0.6", "算力成本账"],
+      "anchors": [
+        "FastDetector",
+        "3-Model Voting",
+        "阈值 0.6",
+        "算力成本账"
+      ],
       "doc_path": "",
       "opening_question": "如果全量视频帧直接调大模型复核，GPU 账单会爆；只靠轻量检测器又误报太多。两级漏斗该怎么设计权重与解耦队列？",
       "sandbox_type": "calc",
@@ -92,7 +207,38 @@
       "level": 0,
       "last_practiced_at": null,
       "next_review_at": null,
-      "notes": "虚构开源示例：演示漏斗算力与投票阈值沙盘"
+      "notes": "虚构开源示例：演示漏斗算力与投票阈值沙盘",
+      "tier_zone": "stretch_plus_one",
+      "evidence_contract": "VisionEdge FastDetector / 3-Model Voting",
+      "escalation_ladder": [
+        {
+          "tier": "L1",
+          "question": "为什么两级漏斗比全量跑大模型便宜 10 倍以上？"
+        },
+        {
+          "tier": "L2",
+          "question": "3 个复核模型的权重和阈值 0.6 怎么校准？"
+        },
+        {
+          "tier": "L3",
+          "question": "其中 1 个复核模型服务宕机时，整体投票怎么降级？"
+        },
+        {
+          "tier": "L4",
+          "question": "视频流涨 10 倍时，异步队列和 GPU 扩容怎么配？"
+        }
+      ],
+      "backfill_pack": {
+        "framing": "+1 级视角：补齐灰度压测、降级阈值与 GPU 弹性预算。",
+        "metrics": [
+          "初筛过滤率 > 90%",
+          "误报压降比 vs 漏检增幅",
+          "GPU 显存利用率水位"
+        ],
+        "incident_script": "某一反光场景误报激增，抽检发现标签脏污并补充困难负样本。",
+        "rollback_plan": "旧权重双留存，复核服务失联时自动透传初筛高置信告警。"
+      },
+      "ladder_step": 0
     }
   ],
   "jd_sprints": [],

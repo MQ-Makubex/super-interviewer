@@ -103,6 +103,11 @@ def _ensure_node_defaults(node: dict[str, Any]) -> None:
     node.setdefault("sandbox_type", "split_penny")
     node.setdefault("sandbox_config", {})
     node.setdefault("sandbox_spec", {})
+    node.setdefault("tier_zone", "grounded")
+    node.setdefault("evidence_contract", "")
+    node.setdefault("escalation_ladder", [])
+    node.setdefault("backfill_pack", {})
+    node.setdefault("ladder_step", 0)
     node.setdefault("before_answer", "")
     node.setdefault("before_score", None)
     node.setdefault("after_score", None)
@@ -208,6 +213,11 @@ def add_nodes_group(
             "sandbox_type": str(item.get("sandbox_type") or "fault_lab"),
             "sandbox_config": dict(item.get("sandbox_config") or {}),
             "sandbox_spec": dict(item.get("sandbox_spec") or {}),
+            "tier_zone": str(item.get("tier_zone") or "grounded"),
+            "evidence_contract": str(item.get("evidence_contract") or ""),
+            "escalation_ladder": [dict(x) if isinstance(x, dict) else {"tier": f"L{i+1}", "question": str(x)} for i, x in enumerate(item.get("escalation_ladder") or [])],
+            "backfill_pack": dict(item.get("backfill_pack") or {}),
+            "ladder_step": int(item.get("ladder_step") or 0),
             "level": 0,
             "last_practiced_at": None,
             "next_review_at": today_str,

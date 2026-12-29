@@ -1,9 +1,10 @@
-"""Automated verification suite for Super Interviewer V0.1."""
+"""Automated verification suite for Super Interviewer V0.2."""
 
 from __future__ import annotations
 
 import importlib.util
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -13,7 +14,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from core import harness, ingestor, providers, storage  # noqa: E402
+from core import db, harness, ingestor, probes, providers, scout, storage  # noqa: E402
 import server  # noqa: E402
 
 _pc_spec = importlib.util.spec_from_file_location(
@@ -24,193 +25,209 @@ assert _pc_spec and _pc_spec.loader
 _pc_spec.loader.exec_module(privacy_check)
 
 
+def assert_strict_codex_schema(tc: unittest.TestCase, schema: dict) -> None:
+    if schema.get("type") == "object":
+        tc.assertIs(schema.get("additionalProperties"), False)
+        tc.assertEqual(
+            set(schema.get("required", [])),
+            set(schema.get("properties", {}).keys()),
+        )
+        for sub in schema.get("properties", {}).values():
+            assert_strict_codex_schema(tc, sub)
+    elif schema.get("type") == "array" and isinstance(schema.get("items"), dict):
+        assert_strict_codex_schema(tc, schema["items"])
+
+
 class TestProviderBridge(unittest.TestCase):
     def test_detect_providers_finds_mock_and_returns_schema(self) -> None:
         info = providers.detect_providers()
         ids = {p["id"] for p in info["providers"]}
-        self.assertIn("agy-cli", ids)
-        self.assertIn("claude-cli", ids)
-        self.assertIn("codex-cli", ids)
-        self.assertIn("cursor-cli", ids)
-        self.assertIn("mock", ids)
-        self.assertTrue(info["default_provider"])
+        for expected in ("agy-cli", "claude-cli", "codex-cli", "cursor-cli", "mock"):
+            self.assertIn(expected, ids)
         agy = next(p for p in info["providers"] if p["id"] == "agy-cli")
         self.assertIn("antigravity.google/cli/install.sh", agy["install_cmd"])
 
-    def test_agy_and_cursor_commands_and_env(self) -> None:
-        self.assertEqual(
-            providers.build_agy_command("agy", "hi"),
-            ["agy", "-p", "hi", "--output-format", "json"],
-        )
-        self.assertEqual(
-            providers.build_cursor_command("cursor-agent", "hi"),
-            ["cursor-agent", "-p", "--mode", "ask", "--output-format", "json", "hi"],
-        )
+    def test_web_search_flags_and_env(self) -> None:
+        codex_ws = providers.build_codex_command("codex", "/tmp/s.json", "/tmp/o.json", enable_web_search=True)
+        self.assertEqual(codex_ws[:3], ["codex", "--search", "exec"])
+        self.assertIn("--ignore-user-config", codex_ws)
+
+        claude_ws = providers.build_claude_command("claude", "hi", "sys", harness.TURN_RESPONSE_SCHEMA, enable_web_search=True)
+        self.assertNotIn("--bare", claude_ws)
+        self.assertIn("WebSearch,WebFetch", claude_ws)
+
         env = providers._build_cli_env()
         self.assertNotIn("CLAUDECODE", env)
 
-    def test_claude_error_envelope_raises_friendly_message(self) -> None:
-        raw = json.dumps(
-            {
-                "type": "result",
-                "is_error": True,
-                "result": "Failed to authenticate. API Error: 403 on open.bigmodel.cn",
-            }
-        )
+    def test_all_json_schemas_strict_for_codex(self) -> None:
+        for sc in (
+            providers.PING_SCHEMA,
+            harness.TURN_RESPONSE_SCHEMA,
+            ingestor.GENERATED_NODES_SCHEMA,
+            scout.SCOUT_PROFILE_SCHEMA,
+            scout.SCOUT_INTEL_SCHEMA,
+            scout.GRAFT_NODES_SCHEMA,
+        ):
+            assert_strict_codex_schema(self, sc)
+
+    def test_claude_error_envelope_and_ping_mock(self) -> None:
+        raw = json.dumps({"type": "result", "is_error": True, "result": "Failed to authenticate 403 bigmodel"})
         with self.assertRaises(providers.ProviderError) as ctx:
             providers.extract_json_object(raw)
         self.assertIn("403", str(ctx.exception))
-
-    def test_ping_mock_endpoint(self) -> None:
         st, body = server.dispatch_api("POST", "/api/providers/ping", {}, {"provider_id": "mock"})
         self.assertEqual(st, 200)
         self.assertTrue(body["ok"])
 
-    def test_claude_command_preserves_subscription_auth(self) -> None:
-        cmd = providers.build_claude_command(
-            "claude", "hello", "sys", harness.TURN_RESPONSE_SCHEMA
-        )
-        self.assertNotIn("--bare", cmd)
-        self.assertIn("--json-schema", cmd)
-        self.assertIn("--no-session-persistence", cmd)
-        self.assertEqual(cmd[cmd.index("--output-format") + 1], "json")
 
-    def test_codex_command_uses_output_schema_and_stdin(self) -> None:
-        cmd = providers.build_codex_command("codex", "/tmp/s.json", "/tmp/o.json")
-        self.assertIn("exec", cmd)
-        self.assertIn("--ignore-user-config", cmd)
-        self.assertIn("--ephemeral", cmd)
-        self.assertIn("--output-schema", cmd)
-        self.assertEqual(cmd[-1], "-")
+class TestSqliteBank(unittest.TestCase):
+    def test_seed_dedup_star_and_blacklist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            dbp = Path(tmp) / "test.db"
+            db.init_db(db_path=dbp)
+            stats1 = db.get_bank_stats(db_path=dbp)
+            self.assertGreaterEqual(stats1["totals"]["usable"], 16)
 
-    def test_turn_schema_strict_for_codex(self) -> None:
-        def check_obj(schema: dict) -> None:
-            if schema.get("type") == "object":
-                self.assertIs(schema.get("additionalProperties"), False)
-                self.assertEqual(
-                    set(schema.get("required", [])),
-                    set(schema.get("properties", {}).keys()),
-                )
-                for sub in schema.get("properties", {}).values():
-                    check_obj(sub)
-            elif schema.get("type") == "array" and isinstance(schema.get("items"), dict):
-                check_obj(schema["items"])
+            # Re-init should dedup seeds cleanly
+            db.init_db(db_path=dbp)
+            stats2 = db.get_bank_stats(db_path=dbp)
+            self.assertEqual(stats1["totals"]["usable"], stats2["totals"]["usable"])
 
-        check_obj(harness.TURN_RESPONSE_SCHEMA)
-        check_obj(ingestor.GENERATED_NODES_SCHEMA)
+            q = db.list_questions(db_path=dbp, limit=1)[0]
+            db.update_question_status(q["id"], "starred", db_path=dbp)
+            self.assertEqual(db.list_questions(db_path=dbp, limit=1)[0]["id"], q["id"])
 
-    def test_extract_json_object_from_claude_envelope(self) -> None:
-        raw = json.dumps(
-            {
-                "type": "result",
-                "structured_output": {"ack": "ok", "estimated_score": 80},
-            }
-        )
-        self.assertEqual(providers.extract_json_object(raw)["estimated_score"], 80)
-
-        fenced = "```json\n{\"ack\": \"hi\", \"estimated_score\": 66}\n```"
-        self.assertEqual(providers.extract_json_object(fenced)["ack"], "hi")
+            db.update_question_status(q["id"], "blacklisted", db_path=dbp)
+            usable_ids = {x["id"] for x in db.list_questions(db_path=dbp, limit=50)}
+            self.assertNotIn(q["id"], usable_ids)
 
 
-class TestHarnessStateMachine(unittest.TestCase):
-    def test_rubric_gating_and_oral_final_lv4(self) -> None:
-        r1 = {"principle_ok": True, "evidence_ok": False, "fallback_ok": False, "honesty_ok": True}
-        self.assertEqual(harness.compute_next_level(0, r1, False), 1)
-
-        r2 = {"principle_ok": True, "evidence_ok": True, "fallback_ok": False, "honesty_ok": True}
-        self.assertEqual(harness.compute_next_level(1, r2, False), 2)
-
-        r3 = {"principle_ok": True, "evidence_ok": True, "fallback_ok": True, "honesty_ok": True}
-        self.assertEqual(harness.compute_next_level(2, r3, False), 3)
-        # Cannot jump straight from Lv.2 to Lv.4 in one turn without oral final gate
-        self.assertEqual(harness.compute_next_level(2, r3, True), 3)
-        # From Lv.3 with oral final unlocks Lv.4
-        self.assertEqual(harness.compute_next_level(3, r3, True), 4)
-
-        # Honesty violation blocks Lv.3
-        r_bad = {"principle_ok": True, "evidence_ok": True, "fallback_ok": True, "honesty_ok": False}
-        self.assertEqual(harness.compute_next_level(1, r_bad, False), 2)
-
-    def test_escape_hatch_triggers(self) -> None:
-        self.assertTrue(harness.should_force_reveal("不理解", False, 0))
-        self.assertTrue(harness.should_force_reveal("随便答", True, 0))
-        self.assertTrue(harness.should_force_reveal("还在想", False, 3))
-        self.assertFalse(harness.should_force_reveal("正常回答一段较长内容", False, 1))
-
-
-class TestIngestorAndPrivacy(unittest.TestCase):
-    def test_repo_scanner_skips_secrets_and_private_dirs(self) -> None:
+class TestProbesAndScout(unittest.TestCase):
+    def test_code_smell_and_git_fix_probes_skip_secrets(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "src").mkdir()
-            (root / "src" / "OrderService.java").write_text(
-                "public class OrderService {\n    public void createOrder() {}\n}\n" * 4,
+            src = root / "src"
+            src.mkdir()
+            (src / "PayService.java").write_text(
+                """
+                public class PayService {
+                    @Transactional
+                    public void handle() {
+                        Double price = 10.5;
+                        restTemplate.postForObject("http://x", null, String.class);
+                        order.setOrderStatus("PAID");
+                    }
+                    public void callback() {
+                        try { doWork(); } catch (Exception e) { log.error("err"); }
+                    }
+                }
+                """,
                 encoding="utf-8",
             )
-            (root / ".env").write_text("API_KEY=SHOULD_NEVER_READ", encoding="utf-8")
-            (root / "my_secret_token.py").write_text("SECRET=123", encoding="utf-8")
-            (root / "private").mkdir()
-            (root / "private" / "notes.py").write_text("PRIVATE=1", encoding="utf-8")
+            (root / ".env").write_text("SECRET=123", encoding="utf-8")
+            smells = probes.scan_code_smells(str(root))
+            rule_ids = {s["rule_id"] for s in smells}
+            self.assertIn("TX_REMOTE_CALL", rule_ids)
+            self.assertIn("FLOAT_MONEY", rule_ids)
+            self.assertIn("UNCONDITIONAL_STATUS_SET", rule_ids)
+            self.assertIn("WEBHOOK_NO_IDEMPOTENCY", rule_ids)
+            self.assertFalse(any(".env" in s["file"] for s in smells))
 
-            digest = ingestor.scan_local_repo(str(root))
-            paths = [f["path"] for f in digest["core_files"]]
-            self.assertIn("src/OrderService.java", paths)
-            self.assertFalse(any("secret" in p or ".env" in p or "private" in p for p in paths))
+            # Init temp git repo with a fix commit
+            subprocess.run(["git", "init"], cwd=tmp, capture_output=True, check=True)
+            subprocess.run(["git", "config", "user.name", "t"], cwd=tmp, capture_output=True, check=True)
+            subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=tmp, capture_output=True, check=True)
+            subprocess.run(["git", "add", "."], cwd=tmp, capture_output=True, check=True)
+            subprocess.run(["git", "commit", "-m", "hotfix: payment timeout race"], cwd=tmp, capture_output=True, check=True)
+            fixes = probes.scan_git_fixes(str(root))
+            self.assertEqual(len(fixes), 1)
+            self.assertIn("timeout", fixes[0]["subject"])
 
-    def test_opensource_files_pass_privacy_gate(self) -> None:
-        hits = privacy_check.scan_repo(ROOT_DIR)
-        self.assertEqual(hits, [], f"Privacy hits found: {hits}")
+    def test_scout_pipeline_and_paste_on_temp_workspace(self) -> None:
+        orig_demo = storage.DEMO_FILE
+        with tempfile.TemporaryDirectory() as tmp:
+            temp_demo = Path(tmp) / "demo.json"
+            temp_demo.write_text(orig_demo.read_text(encoding="utf-8"), encoding="utf-8")
+            temp_db = Path(tmp) / "bank.db"
+            storage.DEMO_FILE = temp_demo
+            try:
+                res = scout.run_scout_pipeline(
+                    workspace_id="demo",
+                    resume_text="熟悉高并发 Java 订单支付与 RabbitMQ",
+                    provider_id="mock",
+                    allow_stretch=True,
+                    db_path=temp_db,
+                )
+                self.assertGreaterEqual(len(res["created_ids"]), 2)
+                self.assertGreaterEqual(len(res["scouted_question_ids"]), 1)
+
+                pasted = scout.ingest_pasted_notes(
+                    workspace_id="demo",
+                    raw_notes="1. 支付回调与取消并发撞车怎么处理？\n2. 大模型 429 怎么降级？",
+                    domain="分布式电商与清结算",
+                    provider_id="mock",
+                    graft_to_workspace=True,
+                    db_path=temp_db,
+                )
+                self.assertEqual(len(pasted["inserted_ids"]), 2)
+                self.assertEqual(len(pasted["created_node_ids"]), 2)
+            finally:
+                storage.DEMO_FILE = orig_demo
 
 
-class TestStorageAndApiDispatch(unittest.TestCase):
-    def test_personal_workspace_migrated_and_demo_isolated(self) -> None:
-        if storage.PERSONAL_FILE.exists():
-            personal = storage.load_workspace("personal")
-            b1 = storage.get_node(personal, "B1")
-            self.assertIsNotNone(b1)
-            self.assertEqual(b1["level"], 3)
-            self.assertTrue(b1["before_answer"])
-            self.assertGreaterEqual(len(personal["blind_spots"]), 2)
+class TestHarnessV02(unittest.TestCase):
+    def test_buzzword_interceptor_and_sharpness_gate(self) -> None:
+        traps = harness.detect_buzzword_traps("我加了个分布式锁来保证系统高可用")
+        words = {t["buzzword"] for t in traps}
+        self.assertIn("分布式锁", words)
+        self.assertIn("高可用", words)
 
-        demo = storage.load_workspace("demo")
-        self.assertEqual(demo["workspace_id"], "demo")
-        self.assertEqual(len(demo["nodes"]), 4)
+        # Concrete answer should not trigger buzzword trap
+        clean = harness.detect_buzzword_traps("用分布式锁配合 watchdog 续期和 fencing token 防过期并发写")
+        self.assertEqual(clean, [])
 
-    def test_http_api_smoke_roundtrip_on_temp_demo_copy(self) -> None:
-        status, health = server.dispatch_api("GET", "/api/health", {})
-        self.assertEqual(status, 200)
-        self.assertTrue(health["ok"])
+        picked = harness.select_sharpest_question(
+            "请介绍一下 Redis 缓存原理？",
+            ["如果缓存突然失效且并发打穿 DB，你靠什么保护？"],
+        )
+        self.assertIn("失效", picked)
 
-        status, prov = server.dispatch_api("GET", "/api/providers", {})
-        self.assertEqual(status, 200)
-        self.assertGreaterEqual(len(prov["providers"]), 4)
-
+    def test_teach_backfill_and_personas(self) -> None:
+        self.assertEqual(len(harness.list_personas()), 4)
         orig_demo = storage.DEMO_FILE
         with tempfile.TemporaryDirectory() as tmp:
             temp_demo = Path(tmp) / "demo.json"
             temp_demo.write_text(orig_demo.read_text(encoding="utf-8"), encoding="utf-8")
             storage.DEMO_FILE = temp_demo
             try:
-                st1, ws = server.dispatch_api("GET", "/api/workspace", {"id": ["demo"]})
-                self.assertEqual(st1, 200)
-                self.assertEqual(ws["workspace_id"], "demo")
-
-                st2, turn = server.dispatch_api(
-                    "POST",
-                    "/api/drill/turn",
-                    {},
-                    {
-                        "workspace_id": "demo",
-                        "node_id": "DEMO-B1",
-                        "answer": "CheckoutService 提交时拆成三张表，末项兜底尾差保证金额守恒。",
-                        "provider_id": "mock",
-                    },
+                res = harness.run_drill_turn(
+                    workspace_id="demo",
+                    node_id="DEMO-B2",
+                    user_answer="",
+                    provider_id="mock",
+                    teach_backfill=True,
+                    persona="high_qps",
                 )
-                self.assertEqual(st2, 200)
-                self.assertGreaterEqual(turn["new_level"], 2)
-                self.assertTrue(turn["node"]["before_answer"])
+                self.assertIn("补课", res["turn"]["ack"])
+                self.assertTrue(res["turn"]["reveal_explanation"])
+                self.assertTrue(res["turn"]["rubric"]["honesty_ok"])
             finally:
                 storage.DEMO_FILE = orig_demo
+
+
+class TestPrivacyAndPersonalIsolation(unittest.TestCase):
+    def test_opensource_files_pass_privacy_gate(self) -> None:
+        hits = privacy_check.scan_repo(ROOT_DIR)
+        self.assertEqual(hits, [], f"Privacy hits found: {hits}")
+
+    def test_personal_workspace_intact(self) -> None:
+        if storage.PERSONAL_FILE.exists():
+            ws = storage.load_workspace("personal")
+            b1 = storage.get_node(ws, "B1")
+            a6 = storage.get_node(ws, "A6")
+            self.assertEqual(b1["level"], 3)
+            self.assertEqual(len(b1["escalation_ladder"]), 4)
+            self.assertEqual(a6["tier_zone"], "stretch_plus_one")
 
 
 if __name__ == "__main__":

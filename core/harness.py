@@ -1,14 +1,16 @@
-"""Dual-role Socratic interview harness (Prober + Shadow Judge).
+"""Dual-role Socratic interview harness V0.2 (Prober + Shadow Judge).
 
-Deterministic Python guardrails enforce:
-- Capturing the user's first raw answer as the `Before` snapshot.
-- Max 3 stuck turns before forcing a concise visual reveal (escape hatch).
-- Shadow Judge rubric gating so LLMs cannot inflate mastery levels.
-- Explicit oral/60s final pass required to unlock Lv.4 (Interview Ready).
+Upgrades for 100x question sharpness & +1 tier stretch coaching:
+- Q2: Pre-compiled 4-tier escalation ladder (L1 Boundary -> L2 Math -> L3 Fault -> L4 10x).
+- Q3: 12-pattern anti-buzzword interceptor injecting mandatory drill-down traps.
+- Q5: Pragmatic +1 tier stretch framing & backfill teaching mode (`teach_backfill`).
+- Q6: 4 switchable interviewer persona lenses (`architect`, `high_qps`, `ai_lead`, `cto_roi`).
+- Q7: Generate-Critique-Select 3-to-1 question sharpness gate filtering weak prompts.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
 from typing import Any
 
@@ -17,10 +19,45 @@ from core.storage import LEVEL_LABELS, get_node, load_workspace, save_workspace
 
 REVEAL_TRIGGERS = ("不理解", "直接点透", "提示", "不会", "卡住了", "跳过", "过")
 
+PERSONA_LENSES: dict[str, dict[str, str]] = {
+    "architect": {
+        "label": "稳健外企架构师（边界/合规/可测）",
+        "prompt": "你是注重工程质量、测试边界、合规许可与可回滚交付的稳健架构师；追问聚焦职责拆分、数据一致性不变量与灰度回滚。",
+    },
+    "high_qps": {
+        "label": "高并发一线主管（锁/SLO/慢SQL）",
+        "prompt": "你是天天扛线上大促的后端技术主管；专门盯并发竞态、锁过期、连接池打满、慢 SQL 索引与 P99 尾延迟。",
+    },
+    "ai_lead": {
+        "label": "AI 落地负责人（显存/脏标/工具鉴权）",
+        "prompt": "你是务实的工业/企业 AI 工程负责人；专门追问显存预算、单图延迟、脏标签归因、误报漏检取舍及 Tool Calling 零信任鉴权。",
+    },
+    "cto_roi": {
+        "label": "CTO 终面（成本账/业务ROI/取舍）",
+        "prompt": "你是看重投入产出比的技术总监/CTO；不抠背诵细节，专问『为什么花这笔算力/人力做这个』『不这么干损失多少』『什么时候该重构或止损』。",
+    },
+}
+
+BUZZWORD_TRAPS: list[tuple[str, tuple[str, ...], str]] = [
+    ("分布式锁", ("过期", "续期", "watchdog", "fencing", "红锁", "redis挂"), "你提了『分布式锁』——追问：锁过期业务没跑完怎么防两个线程同时改数据？"),
+    ("幂等", ("唯一", "主键", "流水", "token", "idempotency", "状态条件"), "你提了『幂等』——别空喊名词，具体靠哪张表的哪个唯一约束或键拦截重放？"),
+    ("双删", ("失败", "重试", "canal", "binlog", "ttl", "异步"), "你提了『延迟双删』——追问：第二次删除失败或主从延迟超了延迟时间怎么办？"),
+    ("最终一致", ("对账", "补偿", "outbox", "dlq", "死信", "扫描"), "你提了『最终一致』——追问：万一消息真丢了，靠哪个任务多久发现并修平？"),
+    ("高可用", ("单点", "副本", "切换", "演练", "slo", "探针"), "你提了『高可用』——追问：当前最薄弱的单点组件挂了，RTO/RPO 实际是多少？"),
+    ("熔断", ("阈值", "半开", "降级", "隔离", "超时"), "你提了『熔断』——追问：触发熔断后用户看到什么兜底结果？怎么判断恢复放量？"),
+    ("分库分表", ("路由", "分片键", "跨分片", "行数", "归档", "扩容"), "你提了『分库分表』——追问：按单表多大才真的必须拆？拆完跨商家/跨时间查怎么办？"),
+    ("消息队列", ("ack", "confirm", "积压", "乱序", "死信", "重投"), "你提了『消息队列』——追问：消费端重投、乱序或积压暴增 10 倍时怎么稳住？"),
+    ("缓存", ("穿透", "击穿", "雪崩", "权威", "漂移", "驱逐"), "你提了『缓存』——追问：缓存与 DB 谁是权威数据源？缓存突然失效或漂移怎么恢复？"),
+    ("大模型", ("幻觉", "拒答", "超时", "429", "评估", "成本", "token"), "你提了『大模型/Agent』——追问：模型胡编、429 限流或烧穿预算时怎么硬兜底？"),
+    ("准确率", ("测试集", "未见", "误报", "漏检", "清洗", "基线"), "你提了『准确率』——追问：是在未见留出集上测的吗？误报率压低牺牲了多少漏检？"),
+    ("状态机", ("where", "条件更新", "非法跃迁", "并发", "乐观锁"), "你提了『状态机』——追问：怎么在 SQL/代码层严禁跳状态或旧快照回退覆写？"),
+]
+
 TURN_RESPONSE_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "ack": {"type": "string"},
+        "candidate_questions": {"type": "array", "items": {"type": "string"}},
         "next_question": {"type": "string"},
         "reveal_explanation": {"type": "string"},
         "rubric": {
@@ -36,14 +73,12 @@ TURN_RESPONSE_SCHEMA: dict[str, Any] = {
         },
         "honesty_warning": {"type": "string"},
         "blind_spot_detected": {"type": "string"},
-        "after_skeleton": {
-            "type": "array",
-            "items": {"type": "string"},
-        },
+        "after_skeleton": {"type": "array", "items": {"type": "string"}},
         "estimated_score": {"type": "integer"},
     },
     "required": [
         "ack",
+        "candidate_questions",
         "next_question",
         "reveal_explanation",
         "rubric",
@@ -56,19 +91,73 @@ TURN_RESPONSE_SCHEMA: dict[str, Any] = {
 }
 
 SYSTEM_PROMPT = """你同时扮演两个内部角色：
-1) 前台追问官（Prober）：严格遵守苏格拉底教学法，每次只抛 1 个极简具象短问，不堆砌多问、不甩长篇标准答案。说大白话、直接坦诚。
+1) 前台追问官（Prober）：严格遵守苏格拉底教学法，每次只抛 1 个极简、具体、带场景锚点的短问（≤ 50 字），绝不堆砌多问、绝不问『请介绍一下XX原理』这种通用八股废题。
 2) 后台影子判卷官（Shadow Judge）：冷酷核查四项硬清单——
    - principle_ok：是否说透了业务问题与核心机制（不是背虚词）
-   - evidence_ok：是否锚定了真实类名、表结构或量化指标
+   - evidence_ok：是否锚定了真实类名、表结构、代码行号或量化指标
    - fallback_ok：是否说清了并发/异常/失败/尾差/溢出兜底与方案代价
-   - honesty_ok：是否严守“线上生产已验收 vs 离线原型/设计建议”诚实边界
+   - honesty_ok：区分两档——
+     * 严厉拦截『跨两级无根基悬空造假』（如离谱假数字且毫无机制支撑）→ honesty_ok=false，并在 honesty_warning 给出安全的 +1 级替代口径。
+     * 明确允许并支持『+1 级适度包装』（节点为 stretch_plus_one 时）：只要候选人补齐了合理的监控指标、异常踩坑闭环与符合工业常识的量级数字，honesty_ok=true！
 
-硬性规则：
-- 若 force_reveal 为 true，必须在 reveal_explanation 用 3-4 行大白话彻底点透（拒绝抽象术语），并给出 after_skeleton（3条精炼通关锚点），然后在 next_question 只问 1 句超简单的验证复述题。
-- 若 force_reveal 为 false，reveal_explanation 必须为空字符串 ""，只给一句话肯定/纠偏（ack）+ 一句点穴反问（next_question）。
-- 若候选人踩到诚实红线（把离线验证/原型说成线上流量），honesty_ok 置 false 并在 honesty_warning 明确写出纠偏。
-- 若暴露出明显概念偏差或关键漏项，用一句话写入 blind_spot_detected；否则为空字符串 ""。
+Generate-Critique-Select 硬要求：
+- 必须先在 candidate_questions 中起草 3 个不同切口的候选单句追问，再把最具体刁钻、最像真总监提问的那 1 句放入 next_question。
+- 若 force_reveal 为 true 或 teach_backfill 为 true，必须在 reveal_explanation 用 3-5 行大白话彻底点透（若是 teach_backfill，重点讲清 +1 级包装必查的 3 个生产体感：监控指标、踩坑排查、灰度回滚），并在 after_skeleton 给出 3 条通关锚点。
+- 否则 reveal_explanation 必须为空字符串 ""。
 - estimated_score 为 0 到 100 的整数，真实克制，不讨好放水。"""
+
+
+def list_personas() -> list[dict[str, str]]:
+    return [{"id": k, "label": v["label"]} for k, v in PERSONA_LENSES.items()]
+
+
+def detect_buzzword_traps(answer: str) -> list[dict[str, str]]:
+    """Q3: Catch architectural buzzwords dropped without concrete guardrails."""
+    text = (answer or "").strip()
+    low = text.lower()
+    triggered: list[dict[str, str]] = []
+    for buzz, required_cues, probe_q in BUZZWORD_TRAPS:
+        if buzz.lower() in low and not any(cue.lower() in low for cue in required_cues):
+            triggered.append({"buzzword": buzz, "probe_question": probe_q})
+    return triggered[:2]
+
+
+def score_question_sharpness(q: str) -> int:
+    """Q7: Deterministic rubric scoring a candidate interview question."""
+    text = (q or "").strip()
+    if not text:
+        return -100
+    score = 50
+    # Reject vague textbook openers
+    if re.search(r"(?:请介绍一下|谈谈你对|什么是|简述一下|你知道.+吗)", text):
+        score -= 35
+    # Penalize multi-question walls
+    if text.count("？") + text.count("?") >= 3:
+        score -= 25
+    elif len(text) > 78:
+        score -= 18
+    # Penalize pure yes/no closed questions
+    if re.search(r"(?:是不是|对不对|行不行|能不能)[^？?]*[？?]?$", text) and "为什么" not in text and "怎么" not in text:
+        score -= 20
+    # Reward concrete scenario triggers
+    for kw in ("并发", "超时", "回滚", "宕机", "丢", "重投", "尾差", "溢出", "误报", "越权", "10倍", "5倍", "指标", "怎么", "哪行", "代价", "为什么"):
+        if kw in text:
+            score += 6
+    if 16 <= len(text) <= 58:
+        score += 12
+    return score
+
+
+def select_sharpest_question(primary: str, candidates: list[str] | None) -> str:
+    """Q7: Pick the highest-scoring single question from model drafts."""
+    pool = [primary.strip()] if (primary or "").strip() else []
+    for c in candidates or []:
+        cs = str(c).strip()
+        if cs and cs not in pool:
+            pool.append(cs)
+    if not pool:
+        return "接着追问 1 句：如果这一步并发撞车或下游超时，你靠什么机制兜住？"
+    return max(pool, key=score_question_sharpness)
 
 
 def compute_next_level(
@@ -77,9 +166,7 @@ def compute_next_level(
     is_oral_final: bool,
 ) -> int:
     core_passed = sum(
-        1
-        for k in ("principle_ok", "evidence_ok", "fallback_ok")
-        if bool(rubric.get(k))
+        1 for k in ("principle_ok", "evidence_ok", "fallback_ok") if bool(rubric.get(k))
     )
     honesty_ok = bool(rubric.get("honesty_ok", True))
 
@@ -113,19 +200,54 @@ def _mock_evaluate(
     user_answer: str,
     force_reveal: bool,
     is_oral_final: bool,
+    teach_backfill: bool,
+    buzz_traps: list[dict[str, str]],
+    ladder_step: int,
 ) -> dict[str, Any]:
-    """Deterministic zero-cost offline evaluator for demo and smoke testing."""
+    """Deterministic zero-cost offline evaluator supporting Q2/Q3/Q5/Q7."""
     prev_rubric = node.get("rubric") or {}
     text = user_answer.strip()
     anchors = node.get("anchors") or []
+    ladder = node.get("escalation_ladder") or []
+    pack = node.get("backfill_pack") or {}
 
-    # Check if user touched any anchor words or reasonable technical reasoning
-    anchor_hit = any(a.lower().split()[0] in text.lower() for a in anchors if a)
-    length_ok = len(text) >= 24
+    if teach_backfill:
+        metrics = "；".join(pack.get("metrics") or ["P95 延迟基线", "错误率 >1% 告警", "关键状态日对账差异=0"])
+        framing = pack.get("framing") or f"允许在「{node['title']}」上做 +1 级合理升级表达。"
+        incident = pack.get("incident_script") or "准备 1 次小流量异常指标定位与回滚闭环。"
+        rollback = pack.get("rollback_plan") or "特征开关灰度，越线 2 分钟一键回退。"
+        return {
+            "ack": "已进入「🟡 +1 级适度包装补课模式」：先教你填实这 30% 的生产体感，再测谎防穿帮。",
+            "candidate_questions": [
+                "用你自己的大白话回我：如果面试官突然问你上线时监控盯哪 2 个指标，你怎么接？",
+                "简述一下这段包装方案里最核心的回滚动作。",
+            ],
+            "next_question": "用你自己的大白话回我：如果面试官突然问你上线时监控盯哪 2 个指标、越线怎么回滚，你怎么接？",
+            "reveal_explanation": (
+                f"1. 推荐 +1 级口径：{framing}\n"
+                f"2. 必考监控与数字：{metrics}\n"
+                f"3. 踩坑与回滚剧本：{incident} → {rollback}"
+            ),
+            "rubric": {
+                "principle_ok": bool(prev_rubric.get("principle_ok")),
+                "evidence_ok": bool(prev_rubric.get("evidence_ok")),
+                "fallback_ok": bool(prev_rubric.get("fallback_ok")),
+                "honesty_ok": True,
+            },
+            "honesty_warning": "",
+            "blind_spot_detected": "",
+            "after_skeleton": [
+                f"口径定位：{framing[:60]}",
+                f"监控指标：{metrics[:60]}",
+                f"回滚兜底：{rollback[:60]}",
+            ],
+            "estimated_score": max(45, int(node.get("after_score") or 45)),
+        }
 
     if is_oral_final and len(text) >= 20:
         return {
-            "ack": "串讲节奏稳，业务痛点、真实依据和兜底思路都落到位了！（离线演示评估）",
+            "ack": "串讲节奏稳，业务痛点、真实依据、监控兜底都落到位了！（离线演示评估）",
+            "candidate_questions": ["恭喜本关达标可上场！可以切换下一关继续练。"],
             "next_question": "恭喜本关达标可上场！你可以切去右侧「蜕变战果卡」对比前后差距，或挑下一关继续练。",
             "reveal_explanation": "",
             "rubric": {
@@ -140,19 +262,20 @@ def _mock_evaluate(
             or [
                 f"1. 痛点与边界：{node['title']} 核心要守住业务不变量",
                 f"2. 关键证据：带出 {' / '.join(anchors[:2]) or '核心类名与量化指标'}",
-                "3. 兜底取舍：讲清并发/失败补偿和方案代价，守住诚实边界",
+                "3. 兜底取舍：讲清并发/失败补偿、监控指标与回滚方案",
             ],
-            "estimated_score": 86,
+            "estimated_score": 88,
         }
 
     if force_reveal:
         return {
             "ack": "卡住很正常，切入逃生门给你用大白话直接点透（离线演示模式）。",
+            "candidate_questions": ["用你自己的话回我 1 句：这里最容易翻车的那一个点是什么、靠什么兜住？"],
             "next_question": "用你自己的话回我 1 句：这里最容易翻车的那一个点是什么、靠什么兜住？",
             "reveal_explanation": (
                 f"1. 先抓核心：{node['title']} 不是为了堆名词，而是守住业务底线。\n"
                 f"2. 锚定证据：面的时候把 {'、'.join(anchors[:3]) or '核心实现与数据'} 带出来。\n"
-                "3. 兜底铁律：别假设正常路径——主动补上并发冲突、除不尽尾差、失败重试或离线验证边界。"
+                "3. 兜底铁律：别只讲正常路径——主动补上并发冲突、异常重试、监控指标或回滚手段。"
             ),
             "rubric": {
                 "principle_ok": bool(prev_rubric.get("principle_ok")),
@@ -165,20 +288,49 @@ def _mock_evaluate(
             "after_skeleton": [
                 f"先讲痛点：{node['title']} 最怕出什么业务事故",
                 f"再亮证据：直接报 {' / '.join(anchors[:2]) or '关键类或指标'}",
-                "最后兜底：讲清异常恢复与真实上线边界",
+                "最后兜底：讲清异常恢复与回滚预案",
             ],
             "estimated_score": max(35, int(node.get("after_score") or 35)),
         }
 
+    if buzz_traps:
+        trap = buzz_traps[0]
+        return {
+            "ack": f"抓到一个常见黑话「{trap['buzzword']}」，面试官听到这个词一定会继续往下捅。",
+            "candidate_questions": [trap["probe_question"]],
+            "next_question": trap["probe_question"],
+            "reveal_explanation": "",
+            "rubric": {
+                "principle_ok": True,
+                "evidence_ok": bool(prev_rubric.get("evidence_ok")),
+                "fallback_ok": bool(prev_rubric.get("fallback_ok")),
+                "honesty_ok": True,
+            },
+            "honesty_warning": "",
+            "blind_spot_detected": f"提到「{trap['buzzword']}」但缺边界/失败兜底细节",
+            "after_skeleton": node.get("after_skeleton")
+            or [f"提到「{trap['buzzword']}」时，必须紧跟它的失效场景与兜底动作"],
+            "estimated_score": 55,
+        }
+
+    anchor_hit = any(a.lower().split()[0] in text.lower() for a in anchors if a)
     p_ok = bool(prev_rubric.get("principle_ok")) or len(text) >= 8
     e_ok = bool(prev_rubric.get("evidence_ok")) or anchor_hit or len(text) >= 35
     f_ok = bool(prev_rubric.get("fallback_ok")) or any(
-        kw in text for kw in ("兜底", "幂等", "补偿", "尾差", "回滚", "重试", "锁", "条件更新", "FP32", "阈值", "离线")
+        kw in text for kw in ("兜底", "幂等", "补偿", "尾差", "回滚", "重试", "锁", "条件更新", "fp32", "阈值", "监控", "告警", "灰度")
     )
-    score = 30 + (20 if p_ok else 0) + (20 if e_ok else 0) + (18 if f_ok else 0)
+    score = 32 + (20 if p_ok else 0) + (20 if e_ok else 0) + (18 if f_ok else 0)
+
+    ladder_q = ""
+    if ladder and ladder_step < len(ladder):
+        ladder_q = str(ladder[ladder_step].get("question") or "")
+
     if p_ok and e_ok and f_ok:
-        next_q = "三项逻辑都通了！点下方「🎙️ 60s 开口录音自测」或用 3-4 句大白话脱稿串讲一遍，直接点亮 Lv.4 可上场。"
+        next_q = "三项逻辑都通了！点下方「🎙️ 60s 开口录音」或用 3-4 句大白话脱稿串讲一遍，直接点亮 Lv.4 可上场。"
         ack = "这下切中要害了（离线演示评估）。"
+    elif ladder_q:
+        next_q = ladder_q
+        ack = "方向靠谱，我们按阶梯再深挖一层（离线演示评估）。"
     elif not e_ok:
         next_q = f"方向对了，但面试官会觉得太虚——能把代码/数据锚点（比如 {anchors[0] if anchors else '真实指标或类名'}）塞进来再说 1 句吗？"
         ack = "思路大方向没毛病（离线演示评估）。"
@@ -188,6 +340,7 @@ def _mock_evaluate(
 
     return {
         "ack": ack,
+        "candidate_questions": [next_q],
         "next_question": next_q,
         "reveal_explanation": "",
         "rubric": {
@@ -197,11 +350,11 @@ def _mock_evaluate(
             "honesty_ok": True,
         },
         "honesty_warning": "",
-        "blind_spot_detected": "" if length_ok else f"回答偏短，需补齐「{node['title']}」的因果与证据链",
+        "blind_spot_detected": "" if len(text) >= 24 else f"回答偏短，需补齐「{node['title']}」的因果与证据链",
         "after_skeleton": [
             f"核心锚点：{' / '.join(anchors[:2]) or node['title']}",
-            "失败兜底：把并发冲突 / 异常回滚 / 指标偏差讲明白",
-            "诚实边界：生产已上线与离线验证分开说",
+            "失败兜底：把并发冲突 / 异常回滚 / 监控告警讲明白",
+            "合理边界：实绩底盘扎实，+1 级包装细节可自圆其说",
         ],
         "estimated_score": min(92, score),
     }
@@ -214,6 +367,8 @@ def run_drill_turn(
     provider_id: str = "mock",
     explicit_reveal: bool = False,
     is_oral_final: bool = False,
+    teach_backfill: bool = False,
+    persona: str = "architect",
 ) -> dict[str, Any]:
     data = load_workspace(workspace_id)
     node = get_node(data, node_id)
@@ -222,23 +377,50 @@ def run_drill_turn(
 
     prev_level = int(node.get("level", 0))
     stuck_turns = int(node.get("stuck_turns", 0))
+    ladder = node.get("escalation_ladder") or []
+    ladder_step = int(node.get("ladder_step") or 0)
     force_reveal = should_force_reveal(user_answer, explicit_reveal, stuck_turns)
 
+    persona_info = PERSONA_LENSES.get(persona) or PERSONA_LENSES["architect"]
+    buzz_traps = detect_buzzword_traps(user_answer) if not (explicit_reveal or teach_backfill) else []
+    tier_zone = str(node.get("tier_zone") or "grounded")
+    backfill_pack = node.get("backfill_pack") or {}
     honesty_rules = "\n".join(f"- {r}" for r in data.get("honesty_rules", []))
     history_tail = (node.get("history") or [])[-6:]
+
+    ladder_hint = ladder[ladder_step] if ladder and ladder_step < len(ladder) else None
+    buzz_hint = (
+        "\n".join(f"- 黑话「{t['buzzword']}」必追：{t['probe_question']}" for t in buzz_traps)
+        if buzz_traps
+        else "无"
+    )
+
     user_prompt = (
-        f"当前节点：[{node['id']}] {node['title']}\n"
+        f"当前面试官人格透镜：{persona_info['label']} —— {persona_info['prompt']}\n"
+        f"当前节点：[{node['id']}] {node['title']}（档位：{tier_zone}）\n"
+        f"证据契约：{node.get('evidence_contract') or '详见锚点'}\n"
         f"核心证据锚点：{', '.join(node.get('anchors', []))}\n"
-        f"当前掌握度：Lv.{prev_level}/5（{LEVEL_LABELS.get(prev_level, '')}）\n"
+        f"当前掌握度：Lv.{prev_level}/5（{LEVEL_LABELS.get(prev_level, '')}），追问阶梯进度：{ladder_step + 1}/{max(1, len(ladder))}\n"
+        f"建议下一阶梯切口：{ladder_hint or '自由深挖'}\n"
+        f"+1级补课参考包：{backfill_pack}\n"
+        f"反黑话拦截触发：\n{buzz_hint}\n"
         f"当前已点亮清单：{node.get('rubric')}\n"
-        f"诚实边界红线：\n{honesty_rules or '- 如实区分线上已验收与离线原型'}\n"
+        f"诚实/合理包装边界：\n{honesty_rules or '- 允许 +1 级适度包装但必须给出自洽监控/回滚细节，严禁无根基跨两级造假'}\n"
         f"最近对话记录：{history_tail}\n"
-        f"本次标记：force_reveal={force_reveal}, is_oral_final={is_oral_final}, stuck_turns={stuck_turns}\n"
-        f"候选人本轮回答：{user_answer.strip() or '(用户点击了直接点透)'}"
+        f"本次标记：force_reveal={force_reveal}, teach_backfill={teach_backfill}, is_oral_final={is_oral_final}, stuck_turns={stuck_turns}\n"
+        f"候选人本轮回答：{user_answer.strip() or ('(点击了 +1级补课教学)' if teach_backfill else '(点击了直接点透)')}"
     )
 
     if provider_id == "mock":
-        result = _mock_evaluate(node, user_answer, force_reveal, is_oral_final)
+        result = _mock_evaluate(
+            node,
+            user_answer,
+            force_reveal=force_reveal,
+            is_oral_final=is_oral_final,
+            teach_backfill=teach_backfill,
+            buzz_traps=buzz_traps,
+            ladder_step=ladder_step,
+        )
     else:
         result = call_structured_json(
             provider_id=provider_id,
@@ -246,6 +428,13 @@ def run_drill_turn(
             user_prompt=user_prompt,
             schema=TURN_RESPONSE_SCHEMA,
         )
+
+    # Q7: Generate-Critique-Select sharpness gate
+    sharp_q = select_sharpest_question(
+        str(result.get("next_question") or ""),
+        result.get("candidate_questions") if isinstance(result.get("candidate_questions"), list) else [],
+    )
+    result["next_question"] = sharp_q
 
     rubric = {
         "principle_ok": bool(result.get("rubric", {}).get("principle_ok")),
@@ -255,15 +444,16 @@ def run_drill_turn(
     }
     score = max(0, min(100, int(result.get("estimated_score") or 0)))
 
-    # Lock Before snapshot on first non-reveal substantive attempt
-    if not node.get("before_answer") and user_answer.strip() and not explicit_reveal:
+    if not node.get("before_answer") and user_answer.strip() and not explicit_reveal and not teach_backfill:
         node["before_answer"] = user_answer.strip()
         node["before_score"] = score
 
     new_level = compute_next_level(prev_level, rubric, is_oral_final=is_oral_final)
     if new_level > prev_level:
         node["stuck_turns"] = 0
-    elif not force_reveal:
+        if ladder:
+            node["ladder_step"] = min(len(ladder) - 1, ladder_step + 1)
+    elif not force_reveal and not teach_backfill:
         node["stuck_turns"] = stuck_turns + 1
     else:
         node["stuck_turns"] = 0
@@ -286,14 +476,14 @@ def run_drill_turn(
         existing_texts = {s.get("text") for s in data.get("blind_spots", [])}
         if blind_spot not in existing_texts:
             data.setdefault("blind_spots", []).append(
-                {
-                    "node": node["id"],
-                    "text": blind_spot,
-                    "date": today.isoformat(),
-                }
+                {"node": node["id"], "text": blind_spot, "date": today.isoformat()}
             )
 
-    if user_answer.strip():
+    if teach_backfill:
+        node.setdefault("history", []).append(
+            {"role": "user", "text": "（点击了「🎓 带我补齐 +1 级生产细节」）"}
+        )
+    elif user_answer.strip():
         node.setdefault("history", []).append(
             {"role": "user", "text": user_answer.strip(), "is_oral_final": is_oral_final}
         )
@@ -315,7 +505,9 @@ def run_drill_turn(
             "next_question": str(result.get("next_question") or ""),
             "honesty_warning": str(result.get("honesty_warning") or ""),
             "score": score,
-            "forced_reveal": force_reveal,
+            "forced_reveal": force_reveal or teach_backfill,
+            "buzzword_traps": [t["buzzword"] for t in buzz_traps],
+            "persona": persona,
         }
     )
 
@@ -335,6 +527,7 @@ def run_drill_turn(
             "next_question": str(result.get("next_question") or ""),
             "honesty_warning": str(result.get("honesty_warning") or ""),
             "blind_spot_detected": blind_spot,
+            "buzzword_traps": [t["buzzword"] for t in buzz_traps],
             "rubric": rubric,
             "after_skeleton": node["after_skeleton"],
             "estimated_score": score,

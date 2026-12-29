@@ -1,0 +1,130 @@
+[
+  {
+    "domain": "分布式电商与清结算",
+    "tech_tags": ["事务", "并发状态机", "支付回调"],
+    "target_tier": "Senior+",
+    "question_stem": "支付回调与超时自动取消在同一秒撞上订单，如何在 SQL 与状态机层面保证『收了钱绝不丢单』，以及迟到回调如何自动闭环？",
+    "trap_point": "只答『加分布式锁』却忽略外部支付不可回滚，以及锁过期或先查后改造成的旧快照覆写。",
+    "production_cues": ["监控：迟到回调触发退款数、PAID/CANCELLED 状态冲突计数", "踩坑：无条件 setStatus 把已支付覆写回已取消", "回滚：条件更新影响行数=0 自动转入对账与原路退款补偿表"]
+  },
+  {
+    "domain": "分布式电商与清结算",
+    "tech_tags": ["分摊算法", "金额守恒", "精度"],
+    "target_tier": "Senior+",
+    "question_stem": "跨商家合单叠加满减券和店铺券后发生部分退款，如何保证每件明细可追溯、舍入除不尽的 1 分钱尾差不破坏总账守恒？",
+    "trap_point": "用 Double/Float 算钱产生浮点误差，或者改总账实付金额去凑尾差。",
+    "production_cues": ["监控：Trade 与 SUM(Order) 守恒日对账差异笔数（目标=0）", "踩坑：多次并发部分退款校验漏掉『退款中』金额导致超退", "回滚：前 N-1 项按比例取整、末项用总优惠减去已分摊兜底"]
+  },
+  {
+    "domain": "分布式电商与清结算",
+    "tech_tags": ["库存", "Redis Lua", "一致性"],
+    "target_tier": "Senior+",
+    "question_stem": "普通订单用 Redis Lua 原子扣减后，为什么线上依然可能超卖或重复扣库存？Redis 成功但 DB 回滚时怎么修平？",
+    "trap_point": "误把『单次 Lua 原子』等同于『业务全局幂等』，没考虑 MQ 重投、缓存驱逐与权威数据源定位。",
+    "production_cues": ["监控：Redis 与 DB 库存漂移告警、死信队列积压", "踩坑：未付款先锁死库存被恶意拍空", "回滚：以 DB 为权威数据源，配合消费幂等流水表与定时库存对账任务"]
+  },
+  {
+    "domain": "分布式电商与清结算",
+    "tech_tags": ["多租户", "越权防护", "Token"],
+    "target_tier": "Senior+",
+    "question_stem": "网关已经校验 JWT 合法，为什么租户 A 仍可能篡改参数读到租户 B 的订单？多角色多端同时在线时怎么隔离权限？",
+    "trap_point": "混淆认证（Authentication）与对象级授权（Authorization），把权限控制只押在网关层。",
+    "production_cues": ["监控：跨租户越权拦截日志（403 突增告警）", "踩坑：内部 Feign 调用绕过网关裸奔", "回滚：数据查询强制注入租户过滤条件，切角色仅重签当前设备独立 Token"]
+  },
+  {
+    "domain": "高并发Java微服务",
+    "tech_tags": ["Transactional", "RabbitMQ", "Outbox"],
+    "target_tier": "Senior+",
+    "question_stem": "加了 @Transactional、AFTER_COMMIT 和 Publisher Confirm 后，DB 提交瞬间宕机依然会丢事件——你怎么逐步演进到可靠事件投递？",
+    "trap_point": "把 AFTER_COMMIT 当作分布式强一致，答不出提交成功到 Broker ACK 之间的窗口故障。",
+    "production_cues": ["监控：Outbox 待投递积压数、最老未确认事件年龄、DLX 死信告警", "踩坑：事务未提交就发 MQ 导致消费者查库为空", "回滚：本地 Outbox 事件表同事务落盘 + 定时扫描重放 + 消费端幂等"]
+  },
+  {
+    "domain": "高并发Java微服务",
+    "tech_tags": ["线程池", "异步隔离", "超时"],
+    "target_tier": "Senior+",
+    "question_stem": "核心链路调慢依赖（外部 API 或模型接口）时，为什么绝不能共用默认 ForkJoinPool 或无界队列线程池？如何定参数和止损？",
+    "trap_point": "背八股『CPU核数+1』却说不清 IO 密集型耗时拆解、队列堆积导致 OOM 及超时级联雪崩。",
+    "production_cues": ["监控：线程池活跃度、队列占用率、拒绝任务数、下游 P99 延迟", "踩坑：Feign 开启全局自动重试导致写请求放大雪崩", "回滚：按依赖舱壁隔离 + 明确超时预算 + 熔断降级兜底"]
+  },
+  {
+    "domain": "高并发Java微服务",
+    "tech_tags": ["MySQL", "Elasticsearch", "双写"],
+    "target_tier": "Senior+",
+    "question_stem": "MySQL 与 Elasticsearch 异步同步出现全量索引报错或延迟暴增时，如何分层取证定位而不是盲目重启 Pod？",
+    "trap_point": "忽略索引存在性、Mapping 类型冲突与批量写入背压，答不出可验证的排查顺序。",
+    "production_cues": ["监控：ES cluster health、Bulk 拒绝率、写入耗时 P99、索引同步延迟秒数", "踩坑：空捕获异常吞掉根因或索引未初始化导致批量报错", "回滚：先切只读降级，按集群→网络→Mapping→消费积压逐层定位后全量重放"]
+  },
+  {
+    "domain": "高并发Java微服务",
+    "tech_tags": ["性能治理", "热修", "回滚"],
+    "target_tier": "Senior+",
+    "question_stem": "面对首屏慢或线上单类 Bug，如何用定量证据定位根因并设计最小爆炸半径的热修与回滚方案？",
+    "trap_point": "靠猜做优化（拍脑袋加缓存/扩机器），没有改动前后可核对的基线与校验指标。",
+    "production_cues": ["监控：资源传输体积、首屏 LCP、错误率基线", "踩坑：粗暴全量发版引入连带回归风险", "回滚：改动前后全量资源对账 0 缺失 + 回归单测 + 制品校验和 + 一键回滚包"]
+  },
+  {
+    "domain": "工业视觉与边缘推理",
+    "tech_tags": ["GPU显存", "FP16溢出", "ONNX"],
+    "target_tier": "Applied AI Lead",
+    "question_stem": "在 Turing 架构边缘 GPU 上开 AMP FP16 训练时召回率卡死，如何排除超参假设并定位数值溢出，同时不拖慢线上推理速度？",
+    "trap_point": "一味调学习率或换更大模型，不知道查 GradScaler 跳过日志与硬件架构精度差异。",
+    "production_cues": ["监控：GradScaler scale 衰减与跳过率、训练/推理峰值显存、单图 P95 延迟", "踩坑：FP16 分布回归分支反向梯度上溢 NaN", "回滚：训练切回稳定 FP32（核算显存预算），推理导出 FP16/ONNX 常驻服务"]
+  },
+  {
+    "domain": "工业视觉与边缘推理",
+    "tech_tags": ["冷启动", "合成数据", "迁移学习"],
+    "target_tier": "Applied AI Lead",
+    "question_stem": "标注数据稀缺、通用预训练权重直接迁移微缺陷前几轮 F1≈0 时，如何用合成数据破冰并防止把真实纹理域带偏？",
+    "trap_point": "只吹合成数据提升了多少指标，不讲未见实拍留出集验证与跨域过拟合防线。",
+    "production_cues": ["监控：未见实拍集 Precision / Recall / CleanFP（正常图误报率）", "踩坑：验证集与训练集混款号导致指标虚高", "回滚：合成预热仅做先验初始化，严格用跨款号真实未见集做上线验收门禁"]
+  },
+  {
+    "domain": "工业视觉与边缘推理",
+    "tech_tags": ["数据清洗", "评估偏差", "困难负样本"],
+    "target_tier": "Applied AI Lead",
+    "question_stem": "线上检测误报率居高不下时，如何在盲目换大模型之前审计脏标签与评估归因偏差？补充困难负样本的代价是什么？",
+    "trap_point": "迷信参数量忽视数据卫生，不知道误报压低通常伴随轻微漏检需要业务拍板。",
+    "production_cues": ["监控：人工复核一致率、按场景分桶误报/漏检比", "踩坑：肉眼盲审整图而非画框聚焦，误伤大量正样本", "回滚：留存旧权重备份，针对性补困难负样本并按灰度误报/漏检平衡决策"]
+  },
+  {
+    "domain": "工业视觉与边缘推理",
+    "tech_tags": ["两级漏斗", "开源合规", "硬件解耦"],
+    "target_tier": "Applied AI Lead",
+    "question_stem": "商业闭源部署视觉系统时，为什么模型选型不仅看 mAP，还要算开源协议风险、多硬件接入契约与常驻显存账？",
+    "trap_point": "忽略 AGPL 商用传染风险，或把特定相机 SDK 和大模型调用硬编码死在主流程里。",
+    "production_cues": ["监控：单图端到端耗时、显存水位、模型投票共识分布", "踩坑：每次请求冷加载模型或纯 Python 双重循环阻塞 GPU", "回滚：服务级 warmup 常驻 + 向量化并发流水线 + 统一采集适配层"]
+  },
+  {
+    "domain": "企业级AI Agent与RAG",
+    "tech_tags": ["Tool Calling", "Prompt注入", "权限"],
+    "target_tier": "AI Architect",
+    "question_stem": "用户输入诱导指令要求 AI 客服直接执行退款或跨账号查单时，如何从架构层确保『模型输出绝不是授权凭证』？",
+    "trap_point": "只靠 System Prompt 叮嘱模型别乱调用，没有在服务端硬鉴权与人工确认门禁。",
+    "production_cues": ["监控：高危工具拦截率、工具调用参数校验失败率、人工接管触发率", "踩坑：把不可信文本直接拼进 SQL 或权限参数", "回滚：读操作服务端强制注入租户上下文，写操作只生成待确认草稿由人工触发"]
+  },
+  {
+    "domain": "企业级AI Agent与RAG",
+    "tech_tags": ["RAG", "版本治理", "多租户"],
+    "target_tier": "AI Architect",
+    "question_stem": "多租户知识库文档频繁更新时，如何防止新旧向量切片混杂、Embedding 失败导致半残数据，以及租户间知识串味？",
+    "trap_point": "只停在框架 Demo 层面，没有文档 Hash、版本号、幂等清理与异步重试任务状态机。",
+    "production_cues": ["监控：异步向量化失败率、检索 Top-K 租户隔离审计、无证据拒答率", "踩坑：先删旧向量再写新向量，中途报错导致知识库真空", "回滚：新版本全量建好校验后再原子切换版本指针，支持一键切回上一版本"]
+  },
+  {
+    "domain": "企业级AI Agent与RAG",
+    "tech_tags": ["Harness", "Eval", "降级"],
+    "target_tier": "AI Architect",
+    "question_stem": "外部大模型出现超时、429 限流或幻觉时，如何设计降级接管链路？以及你如何向业务方证明 RAG/Agent 真的产生了价值？",
+    "trap_point": "没有离线黄金评估集和线上业务指标，把『界面能聊天』夸大成『问题已解决』。",
+    "production_cues": ["监控：首字延迟 TTFT、超时/429 降级比例、回答引用命中率、人工兜底率", "踩坑：幻觉回答自信度高但缺乏来源证据锚点", "回滚：证据不足强制拒答转人工，按黄金集回归评分决定 Prompt/模型上线"]
+  },
+  {
+    "domain": "企业级AI Agent与RAG",
+    "tech_tags": ["成本路由", "异步任务", "诚实边界"],
+    "target_tier": "AI Architect",
+    "question_stem": "面对阶段性高并发或长链路 Agent 调用，如何做大小模型分层路由控制单次请求成本与毛利？怎么守住『离线原型 vs 生产流量』诚实边界？",
+    "trap_point": "全程盲用最贵推理模型导致成本失控，或把本地原型验证说成高并发生产实绩。",
+    "production_cues": ["监控：单会话 Token 成本、模型分层命中比、重试与预算熔断触发数", "踩坑：死循环 Agent 反复调工具烧穿 API 预算", "回滚：硬性 max_turns / 预算护栏 + 高频轻量路由小模型 + 低频异步走强模型"]
+  }
+]
