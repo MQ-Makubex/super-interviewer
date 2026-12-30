@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import http.client
 import importlib.util
 import json
+import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -14,7 +17,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from core import code_reader, db, exam, harness, ingestor, lifecycle, onboarding, prep_importer, probes, providers, scout, storage  # noqa: E402
+from core import code_reader, db, exam, harness, ingestor, lifecycle, onboarding, prep_importer, probes, providers, scout, storage, tls  # noqa: E402
 import server  # noqa: E402
 
 _pc_spec = importlib.util.spec_from_file_location(
@@ -601,10 +604,10 @@ class TestMobilePwaAndOfflineSync(unittest.TestCase):
     def test_health_version_and_pwa_assets(self) -> None:
         st, body = server.dispatch_api("GET", "/api/health", {})
         self.assertEqual(st, 200)
-        self.assertEqual(body["version"], "0.5.0")
+        self.assertEqual(body["version"], "0.5.1")
 
         web_dir = ROOT_DIR / "web"
-        for fname in ("manifest.webmanifest", "icon.svg", "sw.js", "mobile_offline.js"):
+        for fname in ("manifest.webmanifest", "icon.svg", "sw.js", "mobile_offline.js", "setup.html"):
             self.assertTrue((web_dir / fname).is_file(), f"Missing PWA asset: {fname}")
 
         manifest = json.loads((web_dir / "manifest.webmanifest").read_text(encoding="utf-8"))
@@ -729,6 +732,65 @@ class TestMobilePwaAndOfflineSync(unittest.TestCase):
                 storage.PRIVATE_DIR = orig_private
                 storage.PERSONAL_FILE = orig_personal
                 storage.DEMO_FILE = orig_demo
+
+
+class TestLocalHttpsTls(unittest.TestCase):
+    def test_ca_leaf_generation_reuse_and_reissue(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cdir = Path(tmp) / "certs"
+            first = tls.ensure_local_https_certs(extra_dns=["test.local"], certs_dir=cdir)
+            self.assertTrue(first["ca_created"])
+            self.assertTrue(first["reissued"])
+            self.assertTrue(first["ca_cert"].is_file())
+            self.assertTrue(first["server_cert"].is_file())
+            self.assertTrue(first["server_key"].is_file())
+
+            # Verify certificate chain with openssl CLI
+            proc = subprocess.run(
+                [tls._find_openssl(), "verify", "-CAfile", str(first["ca_cert"]), str(first["server_cert"])],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                universal_newlines=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+
+            # Reuse leaf cert when SANs are unchanged
+            ca_bytes_before = first["ca_cert"].read_bytes()
+            second = tls.ensure_local_https_certs(extra_dns=["test.local"], certs_dir=cdir)
+            self.assertFalse(second["ca_created"])
+            self.assertFalse(second["reissued"])
+
+            # Reissue leaf cert (keeping exact same Root CA) when SANs change
+            third = tls.ensure_local_https_certs(extra_dns=["test.local", "extra.local"], certs_dir=cdir)
+            self.assertFalse(third["ca_created"])
+            self.assertTrue(third["reissued"])
+            self.assertEqual(third["ca_cert"].read_bytes(), ca_bytes_before)
+
+    def test_live_https_server_serves_health(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            cdir = Path(tmp) / "certs"
+            cert_info = tls.ensure_local_https_certs(certs_dir=cdir)
+            ssl_ctx = tls.build_ssl_context(cert_info["server_cert"], cert_info["server_key"])
+            srv = server.HttpsThreadingServer(("127.0.0.1", 0), server.SuperInterviewerHandler, ssl_context=ssl_ctx)
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                client_ctx = ssl.create_default_context(cafile=str(cert_info["ca_cert"]))
+                conn = http.client.HTTPSConnection("127.0.0.1", port, context=client_ctx, timeout=5)
+                try:
+                    conn.request("GET", "/api/health")
+                    resp = conn.getresponse()
+                    self.assertEqual(resp.status, 200)
+                    data = json.loads(resp.read().decode("utf-8"))
+                    self.assertTrue(data["ok"])
+                    self.assertEqual(data["version"], "0.5.1")
+                finally:
+                    conn.close()
+            finally:
+                srv.shutdown()
+                srv.server_close()
+                t.join(timeout=2)
 
 
 class TestPrivacyAndPersonalIsolation(unittest.TestCase):

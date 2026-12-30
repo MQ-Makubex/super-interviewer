@@ -7,7 +7,9 @@ import argparse
 import json
 import mimetypes
 import socket
+import ssl
 import sys
+import threading
 import traceback
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,7 +21,7 @@ ROOT_DIR = Path(__file__).resolve().parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from core import db, exam, lifecycle, onboarding, scout  # noqa: E402
+from core import db, exam, lifecycle, onboarding, scout, tls  # noqa: E402
 from core.harness import list_personas, run_drill_turn  # noqa: E402
 from core.ingestor import generate_jd_sprint, ingest_local_repo  # noqa: E402
 from core.providers import ProviderError, detect_providers, ping_provider  # noqa: E402
@@ -36,14 +38,50 @@ from core.storage import (  # noqa: E402
 WEB_DIR = ROOT_DIR / "web"
 SERVER_HOST = "127.0.0.1"
 SERVER_PORT = 8765
+HTTPS_ENABLED = False
+HTTPS_PORT = 8443
+CA_CERT_PATH: Path | None = None
 
 
-def detect_lan_info(host: str = SERVER_HOST, port: int = SERVER_PORT) -> dict[str, Any]:
-    """Return local LAN/mDNS URLs dynamically without writing private IPs to logs."""
+class HttpsThreadingServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer wrapping sockets per worker thread so slow TLS handshakes never block accept()."""
+
+    def __init__(self, server_address: tuple[str, int], handler_cls: type[BaseHTTPRequestHandler], ssl_context: ssl.SSLContext):
+        self.ssl_context = ssl_context
+        super().__init__(server_address, handler_cls)
+
+    def finish_request(self, request: Any, client_address: Any) -> None:
+        try:
+            tls_sock = self.ssl_context.wrap_socket(request, server_side=True)
+        except (ssl.SSLError, OSError):
+            try:
+                request.close()
+            except OSError:
+                pass
+            return
+        try:
+            self.RequestHandlerClass(tls_sock, client_address, self)
+        finally:
+            try:
+                tls_sock.close()
+            except OSError:
+                pass
+
+
+def detect_lan_info(
+    host: str = SERVER_HOST,
+    port: int = SERVER_PORT,
+    https_enabled: bool = HTTPS_ENABLED,
+    https_port: int = HTTPS_PORT,
+) -> dict[str, Any]:
+    """Return local LAN/mDNS HTTP & HTTPS URLs dynamically without writing private IPs to logs."""
     raw_host = socket.gethostname().strip()
     local_name = raw_host if raw_host.endswith(".local") else f"{raw_host}.local"
     mdns_url = f"http://{local_name}:{port}"
+    https_mdns_url = f"https://{local_name}:{https_port}" if https_enabled else ""
     lan_urls: list[str] = []
+    https_lan_urls: list[str] = []
+    setup_lan_urls: list[str] = []
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
@@ -51,6 +89,9 @@ def detect_lan_info(host: str = SERVER_HOST, port: int = SERVER_PORT) -> dict[st
             ip = sock.getsockname()[0]
             if ip and not ip.startswith("127."):
                 lan_urls.append(f"http://{ip}:{port}")
+                setup_lan_urls.append(f"http://{ip}:{port}/setup")
+                if https_enabled:
+                    https_lan_urls.append(f"https://{ip}:{https_port}")
         finally:
             sock.close()
     except OSError:
@@ -61,6 +102,13 @@ def detect_lan_info(host: str = SERVER_HOST, port: int = SERVER_PORT) -> dict[st
         "lan_enabled": host in ("0.0.0.0", "::", ""),
         "mdns_url": mdns_url,
         "lan_urls": lan_urls,
+        "https_enabled": https_enabled,
+        "https_port": https_port if https_enabled else None,
+        "https_mdns_url": https_mdns_url,
+        "https_lan_urls": https_lan_urls,
+        "setup_url": f"{mdns_url}/setup",
+        "setup_lan_urls": setup_lan_urls,
+        "ca_url": f"{mdns_url}/ca.crt",
         "hint": "请确认手机与电脑连在同一个 Wi-Fi，且手机未开启全局 VPN/代理拦截局域网。",
     }
 
@@ -75,7 +123,12 @@ def dispatch_api(
     body = body or {}
     try:
         if method == "GET" and path == "/api/health":
-            return HTTPStatus.OK, {"ok": True, "version": "0.5.0"}
+            return HTTPStatus.OK, {
+                "ok": True,
+                "version": "0.5.1",
+                "https_enabled": HTTPS_ENABLED,
+                "https_port": HTTPS_PORT if HTTPS_ENABLED else None,
+            }
 
         if method == "POST" and path == "/api/sync/merge":
             ops = body.get("ops")
@@ -89,7 +142,7 @@ def dispatch_api(
             return HTTPStatus.OK, res
 
         if method == "GET" and path == "/api/lan_info":
-            return HTTPStatus.OK, detect_lan_info(SERVER_HOST, SERVER_PORT)
+            return HTTPStatus.OK, detect_lan_info(SERVER_HOST, SERVER_PORT, HTTPS_ENABLED, HTTPS_PORT)
 
         if method == "GET" and path == "/api/personas":
             return HTTPStatus.OK, {"personas": list_personas()}
@@ -408,6 +461,26 @@ class SuperInterviewerHandler(BaseHTTPRequestHandler):
             status, payload = dispatch_api("GET", parsed.path, parse_qs(parsed.query))
             self._send_json(status, payload)
             return
+        if parsed.path == "/ca.crt":
+            ca_file = CA_CERT_PATH or (tls.DEFAULT_CERTS_DIR / tls.CA_CERT_NAME)
+            if not ca_file.is_file():
+                self._send_json(
+                    HTTPStatus.NOT_FOUND,
+                    {"error": "尚未生成本机 Root CA，请用 python3 server.py --lan --https 启动服务。"},
+                )
+                return
+            raw = ca_file.read_bytes()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "application/x-x509-ca-cert")
+            self.send_header("Content-Disposition", 'attachment; filename="SuperInterviewer-Local-CA.crt"')
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
+            return
+        if parsed.path in ("/setup", "/setup/"):
+            self._serve_static("setup.html")
+            return
         if parsed.path in ("/", "/m", "/m/"):
             self._serve_static("index.html")
             return
@@ -427,28 +500,45 @@ class SuperInterviewerHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    global SERVER_HOST, SERVER_PORT
+    global SERVER_HOST, SERVER_PORT, HTTPS_ENABLED, HTTPS_PORT, CA_CERT_PATH
     parser = argparse.ArgumentParser(description="Start Super Interviewer local Web studio")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="Bind port (default: 8765)")
     parser.add_argument("--lan", action="store_true", help="Expose on local Wi-Fi (bind 0.0.0.0)")
+    parser.add_argument("--https", action="store_true", help="Also start local HTTPS server with auto-managed Root CA")
+    parser.add_argument("--https-port", type=int, default=8443, help="HTTPS bind port (default: 8443)")
     args = parser.parse_args()
 
     host = "0.0.0.0" if args.lan else args.host
     SERVER_HOST = host
     SERVER_PORT = args.port
+    HTTPS_PORT = args.https_port
+
+    https_server: HttpsThreadingServer | None = None
+    if args.https:
+        cert_info = tls.ensure_local_https_certs()
+        CA_CERT_PATH = cert_info["ca_cert"]
+        HTTPS_ENABLED = True
+        ssl_ctx = tls.build_ssl_context(cert_info["server_cert"], cert_info["server_key"])
+        https_server = HttpsThreadingServer((host, args.https_port), SuperInterviewerHandler, ssl_context=ssl_ctx)
+        threading.Thread(target=https_server.serve_forever, daemon=True).start()
 
     prov = detect_providers()
     avail = [p["id"] for p in prov["providers"] if p["available"]]
     ws_list = [w["id"] for w in available_workspaces()]
     stats = db.get_bank_stats(workspace_id=ws_list[0] if ws_list else "demo")
-    lan_info = detect_lan_info(host, args.port)
+    lan_info = detect_lan_info(host, args.port, HTTPS_ENABLED, HTTPS_PORT)
 
     print("==========================================================")
-    print("  Super Interviewer V0.5 (Mobile PWA + Offline Pocket + Direct-API Sync)")
-    print(f"  URL       : http://127.0.0.1:{args.port}")
+    print("  Super Interviewer V0.5.1 (Dual-Stack Local HTTPS + Mobile PWA)")
+    print(f"  HTTP URL  : http://127.0.0.1:{args.port}")
+    if HTTPS_ENABLED:
+        print(f"  HTTPS URL : https://127.0.0.1:{args.https_port}/m")
     if lan_info["lan_enabled"]:
-        print(f"  LAN (WiFi): {lan_info['mdns_url']} (click 📱 in UI for LAN IP)")
+        print(f"  LAN (WiFi): {lan_info['mdns_url']}/m (click 📱 in UI for LAN IP)")
+        if HTTPS_ENABLED:
+            print(f"  HTTPS LAN : {lan_info['https_mdns_url']}/m (PWA + Mic unlocked)")
+            print(f"  CA Setup  : {lan_info['setup_url']} (one-time 20s trust)")
     print(f"  Workspaces: {', '.join(ws_list)} | SQLite Bank: {stats['totals']['usable']} Qs")
     print(f"  Providers : {', '.join(avail)} (default: {prov['default_provider']})")
     print("==========================================================")
@@ -460,6 +550,9 @@ def main() -> None:
         print("\nStopped cleanly.")
     finally:
         httpd.server_close()
+        if https_server is not None:
+            https_server.shutdown()
+            https_server.server_close()
 
 
 if __name__ == "__main__":

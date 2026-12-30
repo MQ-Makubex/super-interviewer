@@ -25,7 +25,11 @@
 - **离线口袋（`web/mobile_offline.js` + `web/sw.js`）**：在家连一次 Mac 自动缓存全量题库与 30 秒口语稿；Mac 关机在外也能刷题、开沙盘、查考前急救卡、暂存面后复盘和战功。
 - **外出直连 API（BYOK · 仅存手机 `localStorage`）**：支持直接填 Google Gemini API Key（Google AI Pro / Ultra 会员每月赠送开发者额度）或 DeepSeek / OpenRouter 等 OpenAI 兼容接口，Mac 不开机也能实时练 AI 对话。
 - **回家一键幂等同步（`POST /api/sync/merge`）**：离线战绩、笔记、复盘、战功排队暂存，重连 Mac 后一键合并进 `private/`（按 `op_id` 严格去重，绝不污染 `examples/demo_workspace.json`）。
-- **真离线提示**：局域网纯 `http://` 下 Safari 会限制 Service Worker；在家用免费版 Tailscale 执行 `tailscale serve 8788` 获合法 HTTPS 地址并「添加到主屏幕」一次，即可实现 Mac 彻底关机、地铁断网秒开。
+- **内置零依赖本机 HTTPS（V0.5.1）**：一行启动双栈 HTTP+HTTPS，手机打开 `http://<主机名>.local:8788/setup` 花 20 秒下载并信任一次本机私有 Root CA（私钥仅存 `private/certs/`，已 Git 隔离），之后用 `https://<主机名>.local:8443/m` 打开并「添加到主屏幕」即可永久解锁 **Mac 彻底关机断网秒开（Service Worker）+ 60s 网页真麦克风录音**，不依赖 Tailscale 或任何第三方云：
+
+```bash
+python3 server.py --lan --https --port 8788 --https-port 8443
+```
 
 ## V0.4 全周期极简升级（日常蓄水 → 实战盲测 → 面后补洞 → 外企英文 → 考前急救）
 
