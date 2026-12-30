@@ -1,0 +1,19 @@
+{
+  "name": "Super Interviewer · 超级面试官",
+  "short_name": "超级面试官",
+  "description": "Local-first Socratic technical interview trainer with offline pocket mode",
+  "start_url": "/m",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4EFE4",
+  "theme_color": "#1E293B",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -19,6 +19,14 @@
 
 ---
 
+## V0.5 双端体验：手机专属 PWA 离线口袋 + Mac 关机直连 API + 一键同步
+
+同一份零依赖后端，桌面端保留三栏高密度工作台，手机端自动切为微信式拇指底栏 App 壳（`/m` 或屏幕宽度 `≤ 860px`）：
+- **离线口袋（`web/mobile_offline.js` + `web/sw.js`）**：在家连一次 Mac 自动缓存全量题库与 30 秒口语稿；Mac 关机在外也能刷题、开沙盘、查考前急救卡、暂存面后复盘和战功。
+- **外出直连 API（BYOK · 仅存手机 `localStorage`）**：支持直接填 Google Gemini API Key（Google AI Pro / Ultra 会员每月赠送开发者额度）或 DeepSeek / OpenRouter 等 OpenAI 兼容接口，Mac 不开机也能实时练 AI 对话。
+- **回家一键幂等同步（`POST /api/sync/merge`）**：离线战绩、笔记、复盘、战功排队暂存，重连 Mac 后一键合并进 `private/`（按 `op_id` 严格去重，绝不污染 `examples/demo_workspace.json`）。
+- **真离线提示**：局域网纯 `http://` 下 Safari 会限制 Service Worker；在家用免费版 Tailscale 执行 `tailscale serve 8788` 获合法 HTTPS 地址并「添加到主屏幕」一次，即可实现 Mac 彻底关机、地铁断网秒开。
+
 ## V0.4 全周期极简升级（日常蓄水 → 实战盲测 → 面后补洞 → 外企英文 → 考前急救）
 
 不加废页面、不引任何外部依赖，顶栏保持极简一排：

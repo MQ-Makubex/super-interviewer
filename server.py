@@ -26,6 +26,7 @@ from core.providers import ProviderError, detect_providers, ping_provider  # noq
 from core.storage import (  # noqa: E402
     available_workspaces,
     load_workspace,
+    merge_offline_sync_ops,
     read_node_manual,
     save_node_reflection,
     save_provider_config,
@@ -74,7 +75,18 @@ def dispatch_api(
     body = body or {}
     try:
         if method == "GET" and path == "/api/health":
-            return HTTPStatus.OK, {"ok": True, "version": "0.4.0"}
+            return HTTPStatus.OK, {"ok": True, "version": "0.5.0"}
+
+        if method == "POST" and path == "/api/sync/merge":
+            ops = body.get("ops")
+            if not isinstance(ops, list):
+                return HTTPStatus.BAD_REQUEST, {"error": "ops 必须是数组"}
+            res = merge_offline_sync_ops(
+                workspace_id=body.get("workspace_id"),
+                ops=ops,
+                provider_id=str(body.get("provider_id") or "mock"),
+            )
+            return HTTPStatus.OK, res
 
         if method == "GET" and path == "/api/lan_info":
             return HTTPStatus.OK, detect_lan_info(SERVER_HOST, SERVER_PORT)
@@ -365,12 +377,28 @@ class SuperInterviewerHandler(BaseHTTPRequestHandler):
             target = WEB_DIR / "index.html"
         if not target.exists() or target.is_dir():
             target = WEB_DIR / "index.html"
-        ctype, _ = mimetypes.guess_type(str(target))
+        suffix = target.suffix.lower()
+        mime_map = {
+            ".webmanifest": "application/manifest+json; charset=utf-8",
+            ".js": "application/javascript; charset=utf-8",
+            ".svg": "image/svg+xml",
+            ".html": "text/html; charset=utf-8",
+            ".json": "application/json; charset=utf-8",
+        }
+        if suffix in mime_map:
+            content_type = mime_map[suffix]
+        else:
+            ctype, _ = mimetypes.guess_type(str(target))
+            content_type = f"{ctype or 'text/html'}; charset=utf-8"
         raw = target.read_bytes()
         self.send_response(HTTPStatus.OK)
-        self.send_header("Content-Type", f"{ctype or 'text/html'}; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(raw)))
-        self.send_header("Cache-Control", "no-store")
+        if target.name == "sw.js":
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Service-Worker-Allowed", "/")
+        else:
+            self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(raw)
 
@@ -380,7 +408,10 @@ class SuperInterviewerHandler(BaseHTTPRequestHandler):
             status, payload = dispatch_api("GET", parsed.path, parse_qs(parsed.query))
             self._send_json(status, payload)
             return
-        self._serve_static("index.html" if parsed.path == "/" else parsed.path)
+        if parsed.path in ("/", "/m", "/m/"):
+            self._serve_static("index.html")
+            return
+        self._serve_static(parsed.path)
 
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
@@ -414,7 +445,7 @@ def main() -> None:
     lan_info = detect_lan_info(host, args.port)
 
     print("==========================================================")
-    print("  Super Interviewer V0.4 (Brag + Debrief + 30m Exam + EN + CheatSheet)")
+    print("  Super Interviewer V0.5 (Mobile PWA + Offline Pocket + Direct-API Sync)")
     print(f"  URL       : http://127.0.0.1:{args.port}")
     if lan_info["lan_enabled"]:
         print(f"  LAN (WiFi): {lan_info['mdns_url']} (click 📱 in UI for LAN IP)")

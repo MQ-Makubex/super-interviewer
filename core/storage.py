@@ -140,6 +140,7 @@ def load_workspace(workspace_id: str | None = None) -> dict[str, Any]:
     data.setdefault("jd_sprints", [])
     data.setdefault("blind_spots", [])
     data.setdefault("mock_exams", [])
+    data.setdefault("applied_sync_ids", [])
     for node in data["nodes"]:
         _ensure_node_defaults(node)
     return data
@@ -452,3 +453,211 @@ def save_provider_config(cfg: dict[str, Any]) -> None:
     PROVIDER_CONFIG_FILE.write_text(
         json.dumps(current, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
+
+
+def merge_offline_sync_ops(
+    workspace_id: str | None,
+    ops: list[dict[str, Any]],
+    provider_id: str = "mock",
+) -> dict[str, Any]:
+    """Idempotently merge queued offline/Direct-API mobile operations into a private workspace."""
+    from core import lifecycle
+
+    resolved_id, _ = resolve_workspace_path(workspace_id)
+    if resolved_id == "demo":
+        all_ids = [str(op.get("op_id") or "").strip() for op in (ops or []) if isinstance(op, dict)]
+        return {
+            "ok": False,
+            "workspace_id": "demo",
+            "applied_ids": [],
+            "skipped_ids": [i for i in all_ids if i],
+            "errors": [],
+            "warning": "开源示例库 demo 为只读，请切到个人实战库后再同步离线记录。",
+        }
+
+    data = load_workspace(resolved_id)
+    applied_existing = [str(x) for x in (data.get("applied_sync_ids") or []) if str(x).strip()]
+    applied_set = set(applied_existing)
+    applied_ids: list[str] = []
+    skipped_ids: list[str] = []
+    errors: list[str] = []
+    dirty = False
+    today = date.today()
+    today_str = today.isoformat()
+
+    for op in ops or []:
+        if not isinstance(op, dict):
+            continue
+        op_id = str(op.get("op_id") or "").strip()
+        if not op_id:
+            errors.append("跳过缺少 op_id 的同步项")
+            continue
+        if op_id in applied_set:
+            skipped_ids.append(op_id)
+            continue
+
+        op_type = str(op.get("type") or "").strip()
+        try:
+            if op_type == "drill_sync":
+                node_id = str(op.get("node_id") or "").strip()
+                node = get_node(data, node_id)
+                if node is None:
+                    errors.append(f"{op_id}: 未找到节点 {node_id}")
+                    continue
+                user_text = str(op.get("answer") or "").strip()
+                if user_text:
+                    node.setdefault("history", []).append(
+                        {
+                            "role": "user",
+                            "text": user_text,
+                            "is_oral_final": bool(op.get("is_oral_final", False)),
+                            "offline_sync": True,
+                        }
+                    )
+                interviewer_turn = op.get("turn")
+                if isinstance(interviewer_turn, dict):
+                    node.setdefault("history", []).append(
+                        {
+                            "role": "interviewer",
+                            "ack": str(interviewer_turn.get("ack") or ""),
+                            "next_question": str(interviewer_turn.get("next_question") or ""),
+                            "reveal_explanation": str(interviewer_turn.get("reveal_explanation") or ""),
+                            "honesty_warning": str(interviewer_turn.get("honesty_warning") or ""),
+                            "buzzword_traps": list(interviewer_turn.get("buzzword_traps") or []),
+                            "score": interviewer_turn.get("score"),
+                            "offline_sync": True,
+                        }
+                    )
+                new_level_raw = op.get("new_level")
+                if new_level_raw is not None:
+                    lvl = max(0, min(5, int(new_level_raw)))
+                    node["level"] = max(int(node.get("level") or 0), lvl)
+                rubric_in = op.get("rubric")
+                if isinstance(rubric_in, dict):
+                    rb = node.setdefault(
+                        "rubric",
+                        {
+                            "principle_ok": False,
+                            "evidence_ok": False,
+                            "fallback_ok": False,
+                            "honesty_ok": True,
+                        },
+                    )
+                    for key in ("principle_ok", "evidence_ok", "fallback_ok"):
+                        if key in rubric_in:
+                            rb[key] = bool(rb.get(key) or rubric_in.get(key))
+                    if "honesty_ok" in rubric_in:
+                        rb["honesty_ok"] = bool(rubric_in.get("honesty_ok"))
+
+                target_qid = str(op.get("sub_qid") or node.get("active_qid") or "").strip()
+                sq = None
+                for cand in node.get("sub_questions") or []:
+                    if str(cand.get("qid") or "") == target_qid:
+                        sq = cand
+                        break
+                if sq is None and node.get("sub_questions"):
+                    sq = get_active_sub_question(node)
+                if sq is not None:
+                    sq["unlocked"] = True
+                    sq["practiced"] = True
+                    score_val = op.get("score")
+                    if score_val is None and isinstance(interviewer_turn, dict):
+                        score_val = interviewer_turn.get("score")
+                    if isinstance(score_val, (int, float)):
+                        old_best = sq.get("best_score")
+                        new_best = int(round(score_val))
+                        sq["best_score"] = new_best if old_best is None else max(int(old_best), new_best)
+                    forged = str(op.get("forged_from_my_words") or "").strip()
+                    if forged:
+                        sq["forged_from_my_words"] = forged
+                    flaw = str(op.get("last_flaw_diagnosis") or "").strip()
+                    if flaw:
+                        sq["last_flaw_diagnosis"] = flaw
+
+                after_skel = op.get("after_skeleton")
+                if isinstance(after_skel, list) and after_skel:
+                    node["after_skeleton"] = [str(x) for x in after_skel[:6]]
+                if op.get("score") is not None:
+                    node["after_score"] = int(round(float(op["score"])))
+                    if node.get("before_score") is None and user_text:
+                        node["before_score"] = node["after_score"]
+                        node["before_answer"] = user_text[:280]
+                node["last_practiced_at"] = today_str
+                node["next_review_at"] = (
+                    today + timedelta(days=3 if int(node.get("level") or 0) >= 4 else 1)
+                ).isoformat()
+                data["sessions_count"] = int(data.get("sessions_count") or 0) + 1
+                dirty = True
+
+            elif op_type == "reflection":
+                node_id = str(op.get("node_id") or "").strip()
+                node = get_node(data, node_id)
+                if node is None:
+                    errors.append(f"{op_id}: 未找到节点 {node_id}")
+                    continue
+                if op.get("my_topic_reflection") is not None:
+                    node["my_topic_reflection"] = str(op.get("my_topic_reflection"))
+                if op.get("my_reflection") is not None:
+                    target_qid = str(op.get("qid") or node.get("active_qid") or "")
+                    for sq in node.get("sub_questions") or []:
+                        if str(sq.get("qid") or "") == target_qid:
+                            sq["my_reflection"] = str(op.get("my_reflection"))
+                            break
+                dirty = True
+
+            elif op_type == "debrief":
+                if dirty:
+                    data["applied_sync_ids"] = (applied_existing + applied_ids)[-500:]
+                    save_workspace(resolved_id, data)
+                    dirty = False
+                lifecycle.ingest_post_interview_debrief(
+                    workspace_id=resolved_id,
+                    company_tag=str(op.get("company_tag") or ""),
+                    raw_debrief=str(op.get("raw_debrief") or ""),
+                    provider_id=provider_id,
+                    lang=str(op.get("lang") or "zh"),
+                )
+                data = load_workspace(resolved_id)
+                applied_existing = [str(x) for x in (data.get("applied_sync_ids") or []) if str(x).strip()]
+
+            elif op_type == "brag":
+                if dirty:
+                    data["applied_sync_ids"] = (applied_existing + applied_ids)[-500:]
+                    save_workspace(resolved_id, data)
+                    dirty = False
+                lifecycle.capture_brag_milestone(
+                    workspace_id=resolved_id,
+                    repo_path="",
+                    commit_ref="",
+                    raw_story=str(op.get("raw_story") or ""),
+                    provider_id=provider_id,
+                    lang=str(op.get("lang") or "zh"),
+                )
+                data = load_workspace(resolved_id)
+                applied_existing = [str(x) for x in (data.get("applied_sync_ids") or []) if str(x).strip()]
+
+            else:
+                errors.append(f"{op_id}: 不支持的同步类型 {op_type}")
+                continue
+
+            applied_ids.append(op_id)
+            applied_set.add(op_id)
+        except Exception as exc:
+            errors.append(f"{op_id}: {exc}")
+
+    merged_ids: list[str] = []
+    seen_ids: set[str] = set()
+    for item in applied_existing + applied_ids:
+        if item and item not in seen_ids:
+            merged_ids.append(item)
+            seen_ids.add(item)
+    data["applied_sync_ids"] = merged_ids[-500:]
+    save_workspace(resolved_id, data)
+    return {
+        "ok": True,
+        "workspace_id": resolved_id,
+        "applied_ids": applied_ids,
+        "skipped_ids": skipped_ids,
+        "errors": errors,
+        "workspace": data,
+    }

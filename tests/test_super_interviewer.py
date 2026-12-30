@@ -597,6 +597,140 @@ class TestV04LifecycleAndExam(unittest.TestCase):
                 storage.DEMO_FILE = orig_demo
 
 
+class TestMobilePwaAndOfflineSync(unittest.TestCase):
+    def test_health_version_and_pwa_assets(self) -> None:
+        st, body = server.dispatch_api("GET", "/api/health", {})
+        self.assertEqual(st, 200)
+        self.assertEqual(body["version"], "0.5.0")
+
+        web_dir = ROOT_DIR / "web"
+        for fname in ("manifest.webmanifest", "icon.svg", "sw.js", "mobile_offline.js"):
+            self.assertTrue((web_dir / fname).is_file(), f"Missing PWA asset: {fname}")
+
+        manifest = json.loads((web_dir / "manifest.webmanifest").read_text(encoding="utf-8"))
+        self.assertEqual(manifest.get("start_url"), "/m")
+        self.assertEqual(manifest.get("display"), "standalone")
+
+        html = (web_dir / "index.html").read_text(encoding="utf-8")
+        for needle in ("manifest.webmanifest", "icon.svg", "mobile_offline.js", "/sw.js", "mobile-more-pane", "m-tabbar"):
+            self.assertIn(needle, html)
+
+    def test_sync_merge_idempotent_and_protects_demo(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            orig_private = storage.PRIVATE_DIR
+            orig_personal = storage.PERSONAL_FILE
+            orig_demo = storage.DEMO_FILE
+            try:
+                fake_private = tmp_path / "private"
+                fake_private.mkdir(parents=True, exist_ok=True)
+                fake_personal = fake_private / "personal_workspace.json"
+                fake_demo = tmp_path / "demo_workspace.json"
+                demo_copy = json.loads(orig_demo.read_text(encoding="utf-8"))
+                demo_copy["workspace_id"] = "demo"
+                fake_demo.write_text(json.dumps(demo_copy, ensure_ascii=False), encoding="utf-8")
+                orig_demo_text = fake_demo.read_text(encoding="utf-8")
+
+                personal_copy = json.loads(orig_demo.read_text(encoding="utf-8"))
+                personal_copy["workspace_id"] = "personal"
+                fake_personal.write_text(json.dumps(personal_copy, ensure_ascii=False), encoding="utf-8")
+
+                storage.PRIVATE_DIR = fake_private
+                storage.PERSONAL_FILE = fake_personal
+                storage.DEMO_FILE = fake_demo
+
+                node_id = personal_copy["nodes"][0]["id"]
+                ops = [
+                    {
+                        "op_id": "op_drill_01",
+                        "type": "drill_sync",
+                        "node_id": node_id,
+                        "answer": "先扣总账再分摊，末项兜底尾差并加唯一幂等键。",
+                        "new_level": 4,
+                        "score": 88,
+                        "rubric": {
+                            "principle_ok": True,
+                            "evidence_ok": True,
+                            "fallback_ok": True,
+                            "honesty_ok": True,
+                        },
+                        "forged_from_my_words": "我们用分摊尾差落末项加唯一幂等键守恒总账。",
+                        "last_flaw_diagnosis": "初版没点出对账脚本兜底。",
+                        "turn": {
+                            "ack": "直接打穿！",
+                            "next_question": "如果退款跨日怎么对账？",
+                            "score": 88,
+                        },
+                    },
+                    {
+                        "op_id": "op_ref_01",
+                        "type": "reflection",
+                        "node_id": node_id,
+                        "my_topic_reflection": "手机通勤想通了尾差兜底边界。",
+                    },
+                    {
+                        "op_id": "op_deb_01",
+                        "type": "debrief",
+                        "company_tag": "外企一面",
+                        "raw_debrief": "被追问缓存穿透和击穿怎么区分防住",
+                    },
+                    {
+                        "op_id": "op_brag_01",
+                        "type": "brag",
+                        "raw_story": "把导出任务改异步分片，峰值内存从 4GB 降到 600MB。",
+                    },
+                ]
+
+                # Guardrail: demo is strictly read-only
+                st_demo, res_demo = server.dispatch_api(
+                    "POST",
+                    "/api/sync/merge",
+                    {},
+                    {"workspace_id": "demo", "ops": ops, "provider_id": "mock"},
+                )
+                self.assertEqual(st_demo, 200)
+                self.assertFalse(res_demo["ok"])
+                self.assertEqual(fake_demo.read_text(encoding="utf-8"), orig_demo_text)
+
+                # First merge applies all 4 ops
+                st_1, res_1 = server.dispatch_api(
+                    "POST",
+                    "/api/sync/merge",
+                    {},
+                    {"workspace_id": "personal", "ops": ops, "provider_id": "mock"},
+                )
+                self.assertEqual(st_1, 200)
+                self.assertTrue(res_1["ok"])
+                self.assertEqual(len(res_1["applied_ids"]), 4)
+                self.assertEqual(res_1["skipped_ids"], [])
+                self.assertEqual(res_1["errors"], [])
+
+                merged = storage.load_workspace("personal")
+                n0 = storage.get_node(merged, node_id)
+                self.assertEqual(n0["level"], 4)
+                self.assertEqual(n0["my_topic_reflection"], "手机通勤想通了尾差兜底边界。")
+                self.assertTrue(any(n["id"].startswith("REV") for n in merged["nodes"]))
+                self.assertTrue(any(n["id"].startswith("BRAG") for n in merged["nodes"]))
+                node_count_after_first = len(merged["nodes"])
+
+                # Second merge with identical op_ids is strictly idempotent
+                st_2, res_2 = server.dispatch_api(
+                    "POST",
+                    "/api/sync/merge",
+                    {},
+                    {"workspace_id": "personal", "ops": ops, "provider_id": "mock"},
+                )
+                self.assertEqual(st_2, 200)
+                self.assertEqual(res_2["applied_ids"], [])
+                self.assertEqual(len(res_2["skipped_ids"]), 4)
+                merged_2 = storage.load_workspace("personal")
+                self.assertEqual(len(merged_2["nodes"]), node_count_after_first)
+            finally:
+                storage.PRIVATE_DIR = orig_private
+                storage.PERSONAL_FILE = orig_personal
+                storage.DEMO_FILE = orig_demo
+
+
 class TestPrivacyAndPersonalIsolation(unittest.TestCase):
     def test_opensource_files_pass_privacy_gate(self) -> None:
         hits = privacy_check.scan_repo(ROOT_DIR)
