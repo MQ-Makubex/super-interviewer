@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
+import tempfile
+import threading
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -11,6 +15,19 @@ from typing import Any
 ROOT_DIR = Path(__file__).resolve().parent.parent
 PRIVATE_DIR = ROOT_DIR / "private"
 EXAMPLES_DIR = ROOT_DIR / "examples"
+
+_LOCK_GUARD = threading.Lock()
+_PATH_LOCKS: dict[str, threading.RLock] = {}
+
+
+def _get_path_lock(path: Path) -> threading.RLock:
+    key = str(path.resolve())
+    with _LOCK_GUARD:
+        lock = _PATH_LOCKS.get(key)
+        if lock is None:
+            lock = threading.RLock()
+            _PATH_LOCKS[key] = lock
+        return lock
 
 PERSONAL_FILE = PRIVATE_DIR / "personal_workspace.json"
 DEMO_FILE = EXAMPLES_DIR / "demo_workspace.json"
@@ -317,10 +334,40 @@ def read_node_manual(workspace_id: str | None, node_id: str) -> dict[str, Any]:
 
 def save_workspace(workspace_id: str | None, data: dict[str, Any]) -> Path:
     resolved_id, path = resolve_workspace_path(workspace_id or data.get("workspace_id"))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    data["workspace_id"] = resolved_id
-    data["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M")
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    lock = _get_path_lock(path)
+    with lock:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        data["workspace_id"] = resolved_id
+        data["updated_at"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+        if resolved_id != "demo" and path.is_file():
+            bak_path = path.with_name(path.name + ".bak")
+            try:
+                shutil.copy2(str(path), str(bak_path))
+            except OSError:
+                pass
+        payload = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+        tmp_name = ""
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w",
+                encoding="utf-8",
+                dir=str(path.parent),
+                prefix=".tmp_",
+                suffix=".json",
+                delete=False,
+            ) as tmp:
+                tmp_name = tmp.name
+                tmp.write(payload)
+                tmp.flush()
+                os.fsync(tmp.fileno())
+            os.replace(tmp_name, str(path))
+            tmp_name = ""
+        finally:
+            if tmp_name and os.path.exists(tmp_name):
+                try:
+                    os.unlink(tmp_name)
+                except OSError:
+                    pass
     return path
 
 

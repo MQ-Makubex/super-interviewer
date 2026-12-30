@@ -125,7 +125,7 @@ def dispatch_api(
         if method == "GET" and path == "/api/health":
             return HTTPStatus.OK, {
                 "ok": True,
-                "version": "0.5.1",
+                "version": "1.0.0",
                 "https_enabled": HTTPS_ENABLED,
                 "https_port": HTTPS_PORT if HTTPS_ENABLED else None,
             }
@@ -409,22 +409,44 @@ def dispatch_api(
         }
 
 
+MAX_BODY_BYTES = 2 * 1024 * 1024
+
+
 class SuperInterviewerHandler(BaseHTTPRequestHandler):
-    server_version = "SuperInterviewer/0.2"
+    server_version = "SuperInterviewer/1.0"
 
     def log_message(self, fmt: str, *args: Any) -> None:
         print(f"[http] {self.address_string()} - {fmt % args}")
 
-    def _send_json(self, status: int, payload: dict[str, Any]) -> None:
-        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    def _send_bytes(
+        self,
+        status: int,
+        raw: bytes,
+        content_type: str,
+        extra_headers: dict[str, str] | None = None,
+        head_only: bool = False,
+    ) -> None:
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(raw)))
-        self.send_header("Cache-Control", "no-store")
+        if extra_headers:
+            for k, v in extra_headers.items():
+                self.send_header(k, v)
         self.end_headers()
-        self.wfile.write(raw)
+        if not head_only:
+            self.wfile.write(raw)
 
-    def _serve_static(self, rel_path: str) -> None:
+    def _send_json(self, status: int, payload: dict[str, Any], head_only: bool = False) -> None:
+        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self._send_bytes(
+            status,
+            raw,
+            "application/json; charset=utf-8",
+            {"Cache-Control": "no-store"},
+            head_only=head_only,
+        )
+
+    def _serve_static(self, rel_path: str, head_only: bool = False) -> None:
         target = (WEB_DIR / rel_path.lstrip("/")).resolve()
         if target == WEB_DIR.resolve() or not str(target).startswith(str(WEB_DIR.resolve())):
             target = WEB_DIR / "index.html"
@@ -434,6 +456,7 @@ class SuperInterviewerHandler(BaseHTTPRequestHandler):
         mime_map = {
             ".webmanifest": "application/manifest+json; charset=utf-8",
             ".js": "application/javascript; charset=utf-8",
+            ".css": "text/css; charset=utf-8",
             ".svg": "image/svg+xml",
             ".html": "text/html; charset=utf-8",
             ".json": "application/json; charset=utf-8",
@@ -444,22 +467,33 @@ class SuperInterviewerHandler(BaseHTTPRequestHandler):
             ctype, _ = mimetypes.guess_type(str(target))
             content_type = f"{ctype or 'text/html'}; charset=utf-8"
         raw = target.read_bytes()
-        self.send_response(HTTPStatus.OK)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(raw)))
+        headers = {"Cache-Control": "no-store"}
         if target.name == "sw.js":
-            self.send_header("Cache-Control", "no-cache")
-            self.send_header("Service-Worker-Allowed", "/")
-        else:
-            self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(raw)
+            headers = {"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"}
+        self._send_bytes(HTTPStatus.OK, raw, content_type, headers, head_only=head_only)
 
-    def do_GET(self) -> None:  # noqa: N802
+    def _handle_get_or_head(self, head_only: bool = False) -> None:
         parsed = urlparse(self.path)
+        if parsed.path == "/api/workspace/backup":
+            query = parse_qs(parsed.query)
+            ws_id = (query.get("id") or [None])[0]
+            data = load_workspace(ws_id)
+            safe_id = str(data.get("workspace_id") or "workspace").replace('"', "")
+            raw = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+            self._send_bytes(
+                HTTPStatus.OK,
+                raw,
+                "application/json; charset=utf-8",
+                {
+                    "Cache-Control": "no-store",
+                    "Content-Disposition": f'attachment; filename="super-interviewer-{safe_id}-backup.json"',
+                },
+                head_only=head_only,
+            )
+            return
         if parsed.path.startswith("/api/"):
             status, payload = dispatch_api("GET", parsed.path, parse_qs(parsed.query))
-            self._send_json(status, payload)
+            self._send_json(status, payload, head_only=head_only)
             return
         if parsed.path == "/ca.crt":
             ca_file = CA_CERT_PATH or (tls.DEFAULT_CERTS_DIR / tls.CA_CERT_NAME)
@@ -467,28 +501,48 @@ class SuperInterviewerHandler(BaseHTTPRequestHandler):
                 self._send_json(
                     HTTPStatus.NOT_FOUND,
                     {"error": "尚未生成本机 Root CA，请用 python3 server.py --lan --https 启动服务。"},
+                    head_only=head_only,
                 )
                 return
             raw = ca_file.read_bytes()
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "application/x-x509-ca-cert")
-            self.send_header("Content-Disposition", 'attachment; filename="SuperInterviewer-Local-CA.crt"')
-            self.send_header("Content-Length", str(len(raw)))
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(raw)
+            self._send_bytes(
+                HTTPStatus.OK,
+                raw,
+                "application/x-x509-ca-cert",
+                {
+                    "Cache-Control": "no-store",
+                    "Content-Disposition": 'attachment; filename="SuperInterviewer-Local-CA.crt"',
+                },
+                head_only=head_only,
+            )
             return
         if parsed.path in ("/setup", "/setup/"):
-            self._serve_static("setup.html")
+            self._serve_static("setup.html", head_only=head_only)
             return
         if parsed.path in ("/", "/m", "/m/"):
-            self._serve_static("index.html")
+            self._serve_static("index.html", head_only=head_only)
             return
-        self._serve_static(parsed.path)
+        self._serve_static(parsed.path, head_only=head_only)
+
+    def do_HEAD(self) -> None:  # noqa: N802
+        self._handle_get_or_head(head_only=True)
+
+    def do_GET(self) -> None:  # noqa: N802
+        self._handle_get_or_head(head_only=False)
 
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "非法 Content-Length"})
+            return
+        if length > MAX_BODY_BYTES:
+            self._send_json(
+                HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                {"error": "请求体超过 2MB 上限"},
+            )
+            return
         raw_body = self.rfile.read(length) if length > 0 else b"{}"
         try:
             body = json.loads(raw_body.decode("utf-8")) if raw_body else {}
@@ -530,7 +584,7 @@ def main() -> None:
     lan_info = detect_lan_info(host, args.port, HTTPS_ENABLED, HTTPS_PORT)
 
     print("==========================================================")
-    print("  Super Interviewer V0.5.1 (Dual-Stack Local HTTPS + Mobile PWA)")
+    print("  Super Interviewer V1.0 (Unified Studio + Mobile PWA + Dual-Stack HTTPS)")
     print(f"  HTTP URL  : http://127.0.0.1:{args.port}")
     if HTTPS_ENABLED:
         print(f"  HTTPS URL : https://127.0.0.1:{args.https_port}/m")

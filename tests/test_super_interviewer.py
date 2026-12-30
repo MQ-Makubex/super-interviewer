@@ -604,18 +604,22 @@ class TestMobilePwaAndOfflineSync(unittest.TestCase):
     def test_health_version_and_pwa_assets(self) -> None:
         st, body = server.dispatch_api("GET", "/api/health", {})
         self.assertEqual(st, 200)
-        self.assertEqual(body["version"], "0.5.1")
+        self.assertEqual(body["version"], "1.0.0")
 
         web_dir = ROOT_DIR / "web"
-        for fname in ("manifest.webmanifest", "icon.svg", "sw.js", "mobile_offline.js", "setup.html"):
-            self.assertTrue((web_dir / fname).is_file(), f"Missing PWA asset: {fname}")
+        for fname in ("styles.css", "app.js", "manifest.webmanifest", "icon.svg", "sw.js", "mobile_offline.js", "setup.html"):
+            self.assertTrue((web_dir / fname).is_file(), f"Missing web asset: {fname}")
 
         manifest = json.loads((web_dir / "manifest.webmanifest").read_text(encoding="utf-8"))
         self.assertEqual(manifest.get("start_url"), "/m")
         self.assertEqual(manifest.get("display"), "standalone")
 
+        sw_src = (web_dir / "sw.js").read_text(encoding="utf-8")
+        self.assertIn("styles.css", sw_src)
+        self.assertIn("app.js", sw_src)
+
         html = (web_dir / "index.html").read_text(encoding="utf-8")
-        for needle in ("manifest.webmanifest", "icon.svg", "mobile_offline.js", "/sw.js", "mobile-more-pane", "m-tabbar"):
+        for needle in ("styles.css", "app.js", "manifest.webmanifest", "icon.svg", "mobile_offline.js", "cmdk-modal", "mobile-more-pane", "m-tabbar"):
             self.assertIn(needle, html)
 
     def test_sync_merge_idempotent_and_protects_demo(self) -> None:
@@ -784,13 +788,109 @@ class TestLocalHttpsTls(unittest.TestCase):
                     self.assertEqual(resp.status, 200)
                     data = json.loads(resp.read().decode("utf-8"))
                     self.assertTrue(data["ok"])
-                    self.assertEqual(data["version"], "0.5.1")
+                    self.assertEqual(data["version"], "1.0.0")
                 finally:
                     conn.close()
             finally:
                 srv.shutdown()
                 srv.server_close()
                 t.join(timeout=2)
+
+
+class TestV1ProductionReliability(unittest.TestCase):
+    def test_atomic_save_backup_and_concurrent_writes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            orig_private = storage.PRIVATE_DIR
+            orig_personal = storage.PERSONAL_FILE
+            orig_demo = storage.DEMO_FILE
+            try:
+                fake_private = tmp_path / "private"
+                fake_private.mkdir(parents=True, exist_ok=True)
+                fake_personal = fake_private / "personal_workspace.json"
+                fake_demo = tmp_path / "demo_workspace.json"
+                demo_copy = json.loads(orig_demo.read_text(encoding="utf-8"))
+                fake_demo.write_text(json.dumps(demo_copy, ensure_ascii=False), encoding="utf-8")
+                personal_copy = json.loads(orig_demo.read_text(encoding="utf-8"))
+                personal_copy["workspace_id"] = "personal"
+                fake_personal.write_text(json.dumps(personal_copy, ensure_ascii=False), encoding="utf-8")
+
+                storage.PRIVATE_DIR = fake_private
+                storage.PERSONAL_FILE = fake_personal
+                storage.DEMO_FILE = fake_demo
+
+                # First save creates rolling .bak
+                personal_copy["sessions_count"] = 1
+                storage.save_workspace("personal", personal_copy)
+                bak_file = fake_personal.with_name(fake_personal.name + ".bak")
+                self.assertTrue(bak_file.is_file())
+                self.assertEqual(json.loads(bak_file.read_text(encoding="utf-8")).get("sessions_count", 0), 0)
+
+                # Concurrent saves stay valid JSON with zero corruption
+                errors: list[Exception] = []
+
+                def worker(idx: int) -> None:
+                    try:
+                        ws = storage.load_workspace("personal")
+                        ws["sessions_count"] = idx + 10
+                        storage.save_workspace("personal", ws)
+                    except Exception as exc:  # pragma: no cover
+                        errors.append(exc)
+
+                threads = [threading.Thread(target=worker, args=(i,)) for i in range(6)]
+                for th in threads:
+                    th.start()
+                for th in threads:
+                    th.join(timeout=5)
+                self.assertEqual(errors, [])
+                final_ws = json.loads(fake_personal.read_text(encoding="utf-8"))
+                self.assertGreaterEqual(final_ws["sessions_count"], 10)
+            finally:
+                storage.PRIVATE_DIR = orig_private
+                storage.PERSONAL_FILE = orig_personal
+                storage.DEMO_FILE = orig_demo
+
+    def test_sqlite_wal_and_init_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db_file = Path(tmp) / "wal_test.db"
+            db.init_db(db_path=db_file, load_seeds=True)
+            with db._connect(db_file) as conn:
+                mode = conn.execute("PRAGMA journal_mode;").fetchone()[0]
+                self.assertEqual(str(mode).lower(), "wal")
+            # Second call hits cached init cleanly
+            self.assertEqual(db.init_db(db_path=db_file, load_seeds=True), db_file)
+
+    def test_head_styles_and_backup_endpoints(self) -> None:
+        srv = server.ThreadingHTTPServer(("127.0.0.1", 0), server.SuperInterviewerHandler)
+        port = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            try:
+                conn.request("HEAD", "/api/health")
+                resp = conn.getresponse()
+                self.assertEqual(resp.status, 200)
+                resp.read()
+
+                conn.request("GET", "/styles.css")
+                resp2 = conn.getresponse()
+                self.assertEqual(resp2.status, 200)
+                self.assertIn("text/css", resp2.getheader("Content-Type") or "")
+                resp2.read()
+
+                conn.request("GET", "/api/workspace/backup?id=demo")
+                resp3 = conn.getresponse()
+                self.assertEqual(resp3.status, 200)
+                self.assertIn("attachment", resp3.getheader("Content-Disposition") or "")
+                payload = json.loads(resp3.read().decode("utf-8"))
+                self.assertEqual(payload["workspace_id"], "demo")
+            finally:
+                conn.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            t.join(timeout=2)
 
 
 class TestPrivacyAndPersonalIsolation(unittest.TestCase):

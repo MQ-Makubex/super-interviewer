@@ -10,805 +10,45 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="apple-touch-icon" href="/icon.svg">
-<title>Super Interviewer V0.5 · Mac &amp; 手机离线训练舱</title>
-<style>
-  :root {
-    --bg: #F4EFE4;
-    --bg-soft: #FAF7F1;
-    --card: #FFFFFF;
-    --ink: #1C1917;
-    --ink-2: #44403C;
-    --muted: #6B6259;
-    --line: #E6DEC8;
-    --line-soft: #EFE9DC;
-    --navy: #1E293B;
-    --navy-2: #334155;
-    --pine: #2A6F57;
-    --pine-bg: #E7F4EE;
-    --pine-bd: #B6DCCB;
-    --brick: #D95D39;
-    --brick-bg: #FFF1EC;
-    --brick-bd: #F3C4B4;
-    --gold: #C88A1A;
-    --gold-bg: #FEF4DF;
-    --gold-bd: #F0D29A;
-    --shadow: 0 10px 26px rgba(28, 25, 23, 0.05);
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    background: var(--bg); color: var(--ink); line-height: 1.5; min-height: 100vh;
-    -webkit-font-smoothing: antialiased;
-  }
-  button, input, select, textarea { font-family: inherit; }
-
-  .topbar {
-    background: var(--navy); color: #fff; padding: 11px 16px;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    border-bottom: 1px solid rgba(255,255,255,0.08); position: sticky; top: 0; z-index: 20;
-  }
-  .brand { display: flex; align-items: center; gap: 9px; }
-  .brand-logo {
-    width: 30px; height: 30px; border-radius: 9px;
-    background: linear-gradient(135deg, #D95D39, #F59E0B);
-    display: grid; place-items: center; font-weight: 900; font-size: 13px; color: #fff;
-  }
-  .brand h1 { font-size: 15px; font-weight: 900; letter-spacing: -0.01em; }
-  .brand-sub { font-size: 11px; color: #CBD5E1; display: block; line-height: 1.1; }
-  .top-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .top-select {
-    background: rgba(255,255,255,0.1); color: #F8FAFC; border: 1px solid rgba(255,255,255,0.2);
-    border-radius: 9px; padding: 5px 9px; font-size: 12px; font-weight: 600; outline: none; cursor: pointer; max-width: 210px;
-  }
-  .top-select option { color: var(--ink); background: #fff; }
-  .top-btn {
-    background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.22);
-    border-radius: 9px; padding: 5px 10px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
-  }
-  .top-btn:hover { background: rgba(255,255,255,0.22); }
-  .top-btn.accent { background: var(--brick); border-color: var(--brick); }
-  .top-btn.pine { background: var(--pine); border-color: var(--pine); }
-  .top-btn.ping { background: rgba(250, 204, 21, 0.16); border-color: rgba(250, 204, 21, 0.4); color: #FDE68A; }
-  .stat-pill {
-    font-size: 11.5px; font-weight: 700; color: #6EE7B7;
-    background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(110, 231, 183, 0.3);
-    border-radius: 999px; padding: 3px 9px; white-space: nowrap;
-  }
-
-  .banner-wrap { padding: 0 14px; }
-  .prov-banner {
-    max-width: 1500px; margin: 10px auto 0; padding: 8px 13px; border-radius: 12px; font-size: 12.5px;
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    border: 1px solid var(--gold-bd); background: var(--gold-bg); color: #78350F;
-  }
-  .prov-banner.ok { border-color: var(--pine-bd); background: var(--pine-bg); color: var(--pine); }
-  .prov-banner.err { border-color: var(--brick-bd); background: var(--brick-bg); color: #9A3412; }
-  .prov-banner code { background: rgba(255,255,255,0.72); padding: 2px 6px; border-radius: 5px; font-family: ui-monospace, SFMono-Regular, monospace; font-size: 12px; }
-
-  .studio {
-    max-width: 1500px; margin: 0 auto; padding: 12px 14px 20px;
-    display: grid; grid-template-columns: 268px minmax(360px, 1.12fr) minmax(365px, 1.04fr);
-    gap: 13px; align-items: start;
-  }
-  .panel { background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); overflow: hidden; }
-  .panel-head {
-    padding: 11px 13px; border-bottom: 1px solid var(--line-soft); background: var(--bg-soft);
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  }
-  .panel-head h2 { font-size: 13.5px; font-weight: 900; color: var(--ink); }
-  .panel-sub { font-size: 11.5px; color: var(--muted); font-weight: 700; }
-
-  .tree-body { padding: 9px; max-height: calc(100vh - 135px); overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
-  .track-label { font-size: 11px; font-weight: 800; color: var(--muted); padding: 3px 4px 1px; }
-  .node-item {
-    width: 100%; text-align: left; background: var(--bg-soft); border: 1.5px solid var(--line);
-    border-radius: 12px; padding: 8px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 4px;
-    transition: border-color .14s, background .14s;
-  }
-  .node-item:hover { border-color: var(--navy-2); }
-  .node-item.active { border-color: var(--navy); background: #F1F5F9; }
-  .node-item.ready { background: var(--pine-bg); border-color: var(--pine-bd); }
-  .node-row { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
-  .node-id { font-size: 10.5px; font-weight: 900; color: var(--navy); background: #E2E8F0; padding: 1px 6px; border-radius: 5px; }
-  .node-title { font-size: 12.5px; font-weight: 800; color: var(--ink); line-height: 1.3; }
-  .mini-badge { font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 999px; white-space: nowrap; }
-  .mb-pine { background: var(--pine); color: #fff; }
-  .mb-brick { background: var(--brick); color: #fff; }
-  .mb-gold { background: var(--gold-bg); color: #925E07; border: 1px solid var(--gold-bd); }
-  .mb-muted { background: #ECE6D9; color: var(--ink-2); }
-  .meter { display: inline-flex; gap: 3px; }
-  .seg { width: 15px; height: 5px; border-radius: 3px; background: #DFD8C8; }
-  .seg.on { background: var(--navy); }
-  .seg.on.pine { background: var(--pine); }
-
-  .desk { display: flex; flex-direction: column; min-height: calc(100vh - 104px); }
-  .rubric-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 9px 13px; border-bottom: 1px solid var(--line-soft); background: var(--card); }
-  .lamp {
-    font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
-    border: 1px solid var(--line); background: var(--bg-soft); color: var(--muted); display: inline-flex; align-items: center; gap: 4px;
-  }
-  .lamp.on { background: var(--pine-bg); border-color: var(--pine-bd); color: var(--pine); }
-  .lamp.warn { background: var(--brick-bg); border-color: var(--brick-bd); color: var(--brick); }
-  .lamp-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  .anchors-row { padding: 6px 13px; display: flex; flex-wrap: wrap; gap: 5px; border-bottom: 1px solid var(--line-soft); background: #FCFBF8; align-items: center; }
-  .chip { font-size: 11px; font-weight: 700; color: var(--ink-2); background: #fff; border: 1px solid var(--line); padding: 2px 7px; border-radius: 6px; }
-  .ladder-pill { margin-left: auto; font-size: 11px; font-weight: 800; color: var(--navy); background: #E2E8F0; padding: 2px 7px; border-radius: 6px; }
-
-  .chat-feed { flex: 1; padding: 13px; display: flex; flex-direction: column; gap: 9px; overflow-y: auto; max-height: 430px; background: #FDFBF7; }
-  .bubble { padding: 9px 12px; border-radius: 13px; font-size: 13.5px; line-height: 1.5; max-width: 92%; white-space: normal; word-break: break-word; }
-  .bubble-body { white-space: pre-wrap; }
-  .bubble.interviewer { align-self: flex-start; background: #fff; border: 1.5px solid var(--line); border-left: 4px solid var(--navy); }
-  .bubble.user { align-self: flex-end; background: var(--navy); color: #fff; }
-  .bubble-meta { font-size: 11px; font-weight: 800; color: var(--muted); margin-bottom: 3px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .bubble.user .bubble-meta { color: #CBD5E1; }
-  .reveal-box { margin-top: 7px; padding: 8px 10px; border-radius: 9px; background: var(--gold-bg); border: 1px solid var(--gold-bd); font-size: 12.5px; color: #78350F; white-space: pre-wrap; }
-  .honesty-alert { margin-top: 7px; padding: 7px 10px; border-radius: 9px; background: var(--brick-bg); border: 1px solid var(--brick-bd); font-size: 12.5px; color: #9A3412; font-weight: 700; }
-  .buzz-tag { font-size: 10.5px; font-weight: 800; background: var(--brick-bg); color: var(--brick); border: 1px solid var(--brick-bd); padding: 0 6px; border-radius: 999px; }
-  .loading-tip { font-size: 12.5px; color: var(--muted); padding: 6px 10px; font-style: italic; }
-
-  .composer { border-top: 1px solid var(--line); padding: 10px 13px; background: #fff; display: flex; flex-direction: column; gap: 8px; }
-  .voice-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
-  .voice-left { display: flex; align-items: center; gap: 8px; }
-  .timer-track { width: 84px; height: 6px; border-radius: 999px; background: #E2DAC7; overflow: hidden; }
-  .timer-fill { height: 100%; background: var(--pine); width: 100%; transition: width .25s linear; }
-  .timer-num { font-size: 12px; font-weight: 800; font-family: ui-monospace, SFMono-Regular, monospace; min-width: 34px; }
-  .audio-preview { height: 28px; max-width: 220px; }
-  textarea#answer-input { width: 100%; min-height: 70px; resize: vertical; border: 1.5px solid var(--line); border-radius: 11px; padding: 8px 11px; font-size: 13.5px; color: var(--ink); outline: none; background: #FFFEFC; }
-  textarea#answer-input:focus { border-color: var(--navy); }
-  .btn-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
-  .btn { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 9px; padding: 6px 10px; font-size: 12px; font-weight: 800; cursor: pointer; }
-  .btn:hover:not(:disabled) { border-color: var(--navy); }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn-sm { padding: 4px 8px; font-size: 11.5px; }
-  .btn-primary { background: var(--navy); color: #fff; border-color: var(--navy); }
-  .btn-gold { background: var(--gold-bg); color: #925E07; border-color: var(--gold-bd); }
-  .btn-pine { background: var(--pine); color: #fff; border-color: var(--pine); }
-  .btn-brick { background: var(--brick); color: #fff; border-color: var(--brick); }
-
-  .tabs { display: flex; gap: 5px; padding: 9px 11px; border-bottom: 1px solid var(--line-soft); background: var(--bg-soft); }
-  .tab-btn { flex: 1; padding: 6px 6px; font-size: 11.5px; font-weight: 800; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--muted); cursor: pointer; white-space: nowrap; }
-  .tab-btn.active { background: var(--navy); color: #F8FAFC; border-color: var(--navy); }
-  .right-body { padding: 12px; display: flex; flex-direction: column; gap: 11px; }
-  .stack { display: flex; flex-direction: column; gap: 9px; }
-  .hidden { display: none !important; }
-
-  .sb-box { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 13px; padding: 11px; display: flex; flex-direction: column; gap: 8px; }
-  .sb-title { font-size: 13px; font-weight: 900; color: var(--ink); }
-  .sb-ctrl { display: flex; align-items: center; justify-content: space-between; gap: 9px; font-size: 12px; }
-  .sb-ctrl label { font-weight: 700; color: var(--ink-2); white-space: nowrap; }
-  .sb-ctrl input[type="range"] { flex: 1; accent-color: var(--navy); }
-  .sb-ctrl select { flex: 1; padding: 5px 7px; border: 1px solid var(--line); border-radius: 7px; font-size: 12px; background: #fff; }
-  .mono { font-family: ui-monospace, SFMono-Regular, monospace; font-variant-numeric: tabular-nums; }
-  .sb-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-  .sb-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .sb-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 9px; font-size: 12px; }
-  .sb-card.ok { background: var(--pine-bg); border-color: var(--pine-bd); }
-  .sb-card.warn { background: var(--gold-bg); border-color: var(--gold-bd); }
-  .sb-card.bad { background: var(--brick-bg); border-color: var(--brick-bd); }
-  .sb-kv { font-size: 14.5px; font-weight: 900; margin-top: 2px; }
-  .sb-eq { font-size: 11.5px; font-weight: 800; padding: 7px 9px; border-radius: 8px; background: var(--pine-bg); color: var(--pine); line-height: 1.4; }
-  .sb-eq.bad { background: var(--brick-bg); color: var(--brick); }
-  .vram-bar { height: 21px; background: #E7E1D3; border-radius: 8px; overflow: hidden; display: flex; }
-  .vram-used { height: 100%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 800; transition: width .25s ease; }
-
-  .chain-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-  .chain-step { font-size: 11px; font-weight: 800; background: #fff; border: 1px solid var(--line); padding: 3px 7px; border-radius: 7px; }
-  .chain-arrow { color: var(--muted); font-size: 11px; font-weight: 900; }
-  .fault-pills { display: flex; flex-direction: column; gap: 5px; }
-  .fault-btn { text-align: left; font-size: 12px; font-weight: 700; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--line); background: #fff; color: var(--ink-2); cursor: pointer; }
-  .fault-btn.active { background: var(--brick-bg); border-color: var(--brick-bd); color: #9A3412; font-weight: 800; }
-  .guard-toggle { display: flex; gap: 6px; }
-  .guard-toggle button { flex: 1; font-size: 12px; font-weight: 800; padding: 6px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--muted); cursor: pointer; }
-  .guard-toggle button.on-guarded { background: var(--pine); border-color: var(--pine); color: #fff; }
-  .guard-toggle button.on-naive { background: var(--brick); border-color: var(--brick); color: #fff; }
-  .chk-row { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 700; background: #fff; border: 1px solid var(--line); padding: 7px 9px; border-radius: 8px; cursor: pointer; }
-  .chk-row input { accent-color: var(--pine); }
-  .quiz-btn { width: 100%; background: var(--navy); color: #fff; border: none; border-radius: 9px; padding: 8px 10px; font-size: 12px; font-weight: 800; cursor: pointer; }
-  .quiz-btn:hover { background: var(--navy-2); }
-
-  .ba-card { border-radius: 12px; padding: 10px 11px; font-size: 12.5px; display: flex; flex-direction: column; gap: 5px; border: 1px solid var(--line); }
-  .ba-before { background: var(--brick-bg); border-color: var(--brick-bd); }
-  .ba-after { background: var(--pine-bg); border-color: var(--pine-bd); }
-  .ba-head { display: flex; justify-content: space-between; align-items: center; font-weight: 900; }
-  .ba-list { padding-left: 16px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
-  .spot-list { display: flex; flex-direction: column; gap: 6px; max-height: 200px; overflow-y: auto; }
-  .spot-item { font-size: 12px; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; display: flex; gap: 7px; align-items: flex-start; }
-
-  .modal-mask { position: fixed; inset: 0; background: rgba(15,23,42,0.52); display: grid; place-items: center; padding: 16px; z-index: 50; }
-  .modal { width: 100%; max-width: 680px; max-height: 88vh; overflow-y: auto; background: #fff; border-radius: 18px; border: 1.5px solid var(--line); padding: 18px; box-shadow: 0 24px 60px rgba(15,23,42,0.28); display: flex; flex-direction: column; gap: 11px; }
-  .modal h3 { font-size: 16px; font-weight: 900; }
-  .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
-  .field label { font-weight: 800; color: var(--ink-2); }
-  .field input, .field textarea, .field select { border: 1.5px solid var(--line); border-radius: 9px; padding: 7px 10px; font-size: 13px; background: #fff; }
-  .field textarea { min-height: 80px; }
-  .bank-list { display: flex; flex-direction: column; gap: 8px; max-height: 360px; overflow-y: auto; }
-  .q-card { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 11px; padding: 10px; font-size: 12.5px; display: flex; flex-direction: column; gap: 5px; }
-  .q-card.starred { background: var(--gold-bg); border-color: var(--gold-bd); }
-  .smell-card { background: var(--brick-bg); border: 1px solid var(--brick-bd); border-radius: 9px; padding: 7px 9px; font-size: 12px; }
-  .subq-bar { border-bottom: 1px solid var(--line-soft); background: #FCFBF7; padding: 7px 14px; display: flex; flex-direction: column; gap: 7px; }
-  .subq-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .subq-label { font-size: 12px; font-weight: 800; color: var(--navy); flex: 1; min-width: 180px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .subq-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-  .subq-drawer { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding-top: 4px; border-top: 1px dashed var(--line); }
-  .sq-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; width: 100%; border: 1px solid var(--line-soft); background: #fff; border-radius: 8px; padding: 6px 9px; font-size: 12px; color: var(--ink-2); cursor: pointer; }
-  .sq-item:hover { border-color: var(--navy); background: #F8FAFC; }
-  .sq-item.active { border-color: var(--navy); background: #EFF6FF; color: var(--navy); font-weight: 800; }
-  .sq-item.practiced { border-left: 3px solid var(--pine); }
-  .ref-drawer { display: flex; flex-direction: column; gap: 7px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fff; max-height: 500px; overflow-y: auto; }
-  .ref-sec-title { font-size: 11.5px; font-weight: 900; color: var(--navy); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .ref-topic-note { font-size: 11.5px; color: #78350F; background: var(--gold-bg); border: 1px solid var(--gold-bd); border-radius: 8px; padding: 6px 8px; white-space: pre-wrap; line-height: 1.45; }
-  .ref-input { width: 100%; min-height: 48px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 12px; background: #FFFEFC; }
-  .ref-ans { font-size: 12px; color: var(--ink-2); background: var(--pine-bg); border: 1px solid var(--pine-bd); border-radius: 8px; padding: 8px 10px; white-space: pre-wrap; line-height: 1.55; max-height: 260px; overflow-y: auto; }
-  .oral-card { font-size: 12.5px; color: var(--navy); background: #EFF6FF; border: 1.5px solid #93C5FD; border-radius: 9px; padding: 9px 11px; line-height: 1.65; white-space: pre-wrap; font-weight: 600; }
-  .lock-card { font-size: 12px; color: #7C2D12; background: #FFF7ED; border: 1.5px dashed #FDBA74; border-radius: 9px; padding: 9px 11px; line-height: 1.6; }
-  .flaw-card { font-size: 12px; color: #9A3412; background: var(--brick-bg); border: 1px solid var(--brick-bd); border-left: 3.5px solid var(--brick); border-radius: 8px; padding: 7px 10px; line-height: 1.55; }
-  .code-ev-box { border: 1px solid #334155; border-radius: 9px; overflow: hidden; background: #0F172A; }
-  .code-ev-head { font-size: 10.5px; font-weight: 800; color: #94A3B8; padding: 4px 9px; background: #1E293B; font-family: ui-monospace, SFMono-Regular, monospace; }
-  .code-ev-pre { font-size: 11px; line-height: 1.5; color: #E2E8F0; padding: 7px 9px; margin: 0; max-height: 170px; overflow: auto; white-space: pre; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .branch-group { margin-top: 4px; border-top: 1px dashed var(--line); padding-top: 5px; }
-  .branch-group > summary { cursor: pointer; font-size: 11.5px; font-weight: 800; color: var(--muted); padding: 3px 2px; list-style: none; }
-  .branch-group > summary:hover { color: var(--navy); }
-  .manual-pre { font-size: 12px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px; max-height: 66vh; overflow-y: auto; color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  body.exam-active .studio { grid-template-columns: minmax(320px, 820px); justify-content: center; }
-  body.exam-active .studio > aside.panel { display: none !important; }
-  body.exam-active #rubric-bar, body.exam-active #anchors-row, body.exam-active #subq-bar,
-  body.exam-active #btn-reveal, body.exam-active #btn-backfill, body.exam-active #btn-oral { display: none !important; }
-  .exam-timer-pill { font-size: 12px; font-weight: 900; padding: 3px 9px; border-radius: 999px; background: var(--navy); color: #FDE68A; font-family: ui-monospace, SFMono-Regular, monospace; }
-  .verdict-card { background: #111827; color: #F8FAFC; border: 2px solid #0F172A; border-radius: 14px; padding: 15px 16px; display: flex; flex-direction: column; gap: 10px; }
-  .verdict-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid rgba(255,255,255,0.14); padding-bottom: 9px; }
-  .verdict-stamp { font-size: 18px; font-weight: 900; letter-spacing: 0.04em; padding: 3px 11px; border-radius: 8px; border: 2px solid currentColor; }
-  .vs-hire { color: #34D399; } .vs-weak { color: #FBBF24; } .vs-no { color: #F87171; }
-  .verdict-list { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: #E2E8F0; }
-  .rx-row { display: flex; flex-wrap: wrap; gap: 6px; }
-  .cheat-sec { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
-  .cheat-sec h4 { font-size: 12.5px; font-weight: 900; color: var(--navy); }
-  .cheat-metrics { display: flex; flex-wrap: wrap; gap: 5px; }
-  .md-out { font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; background: #0F172A; color: #E2E8F0; padding: 9px 11px; border-radius: 9px; max-height: 190px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .toast { position: fixed; bottom: 18px; right: 18px; background: var(--navy); color: #fff; padding: 9px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .18s; z-index: 60; }
-  .toast.show { opacity: 1; }
-
-  /* ==== Mobile-First Native-Grade App Shell (V0.5.2 — iOS / Linear / Things 3) ==== */
-  .m-topbar, .m-tabbar, #mobile-more-pane, .tree-filters, .m-tree-hero { display: none; }
-  .m-pill-actions { display: none; }
-  .m-compose-row { display: contents; }
-  .m-send-btn { display: none; }
-
-  @keyframes mBubbleIn {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  @keyframes mSheetUp {
-    from { opacity: 0.7; transform: translateY(28px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  body.mobile-shell {
-    --bg: #F6F7F9;
-    --bg-soft: #F1F3F6;
-    --card: #FFFFFF;
-    --ink: #0F172A;
-    --ink-2: #334155;
-    --muted: #64748B;
-    --line: rgba(15, 23, 42, 0.08);
-    --line-soft: rgba(15, 23, 42, 0.05);
-    --navy: #0F172A;
-    --navy-2: #1E293B;
-    --pine: #059669;
-    --pine-bg: #ECFDF5;
-    --pine-bd: #A7F3D0;
-    --brick: #DC2626;
-    --brick-bg: #FEF2F2;
-    --brick-bd: #FECACA;
-    --gold: #B45309;
-    --gold-bg: #FFFBEB;
-    --gold-bd: #FDE68A;
-    --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.04);
-
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", sans-serif;
-    height: 100dvh; overflow: hidden; display: flex; flex-direction: column;
-    background: var(--bg); color: var(--ink);
-    -webkit-tap-highlight-color: transparent;
-  }
-  body.mobile-shell .topbar { display: none !important; }
-  body.mobile-shell .banner-wrap { padding: 0 12px; flex-shrink: 0; background: var(--bg); }
-  body.mobile-shell .prov-banner {
-    margin-top: 8px; padding: 9px 12px; font-size: 12.5px; border-radius: 13px;
-    border: 0.5px solid var(--gold-bd); box-shadow: none; gap: 8px;
-  }
-  body.mobile-shell .prov-banner.ok { border-color: var(--pine-bd); }
-  body.mobile-shell .prov-banner.err { border-color: var(--brick-bd); }
-
-  /* Frosted Translucent Topbar */
-  body.mobile-shell .m-topbar {
-    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
-    background: rgba(246, 247, 249, 0.88);
-    backdrop-filter: blur(22px) saturate(180%);
-    -webkit-backdrop-filter: blur(22px) saturate(180%);
-    color: var(--ink);
-    padding: max(10px, env(safe-area-inset-top)) 14px 10px;
-    border-bottom: 0.5px solid var(--line);
-    z-index: 25;
-  }
-  body.mobile-shell .m-title-wrap {
-    flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
-    background: transparent; border: none; padding: 2px 0; text-align: left;
-    color: var(--ink); cursor: pointer;
-    transition: opacity .12s ease;
-  }
-  body.mobile-shell .m-title-wrap:active { opacity: 0.6; }
-  body.mobile-shell .m-conn-dot {
-    width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0;
-    background: #10B981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
-  }
-  body.mobile-shell .m-conn-dot.offline { background: #F59E0B; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2); }
-  body.mobile-shell .m-conn-dot.direct { background: #0284C7; box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18); }
-  body.mobile-shell .m-node-chip {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10.5px; font-weight: 700; color: var(--ink-2);
-    background: rgba(15, 23, 42, 0.06); padding: 2px 6px; border-radius: 6px; flex-shrink: 0;
-  }
-  body.mobile-shell .m-title {
-    font-size: 15px; font-weight: 700; letter-spacing: -0.02em; color: var(--ink);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  body.mobile-shell .m-chev { color: #94A3B8; flex-shrink: 0; }
-  body.mobile-shell .m-top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  body.mobile-shell .m-icon-btn {
-    height: 32px; min-width: 32px; padding: 0 10px;
-    background: rgba(15, 23, 42, 0.055); color: var(--ink);
-    border: 0.5px solid rgba(15, 23, 42, 0.05); border-radius: 999px;
-    font-size: 12px; font-weight: 700; cursor: pointer;
-    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-    white-space: nowrap; flex-shrink: 0;
-    transition: transform .12s ease, background .12s ease;
-  }
-  body.mobile-shell .m-icon-btn:active { transform: scale(0.93); background: rgba(15, 23, 42, 0.11); }
-  body.mobile-shell .m-icon-btn.circle { width: 32px; padding: 0; }
-  body.mobile-shell .m-icon-btn.sync-hot {
-    background: var(--pine-bg); color: var(--pine); border-color: var(--pine-bd);
-  }
-  body.mobile-shell .m-icon-btn.en-on {
-    background: var(--navy); color: #FFFFFF; border-color: var(--navy);
-  }
-
-  /* Full-Bleed Workspace Container */
-  body.mobile-shell .studio {
-    flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0;
-    padding: 0 0 calc(60px + env(safe-area-inset-bottom));
-    display: flex; flex-direction: column; gap: 0; overflow: hidden;
-    background: var(--bg);
-  }
-  body.mobile-shell .studio > aside.panel,
-  body.mobile-shell .studio > section.desk,
-  body.mobile-shell #mobile-more-pane {
-    display: none !important;
-    flex: 1; min-height: 0; width: 100%;
-    border: none; border-radius: 0; box-shadow: none; background: transparent;
-  }
-  body.mobile-shell[data-mtab="desk"] .studio > section.desk {
-    display: flex !important; flex-direction: column;
-  }
-  body.mobile-shell[data-mtab="tree"] #tree-panel {
-    display: flex !important; flex-direction: column;
-  }
-  body.mobile-shell[data-mtab="tools"] #tools-panel {
-    display: flex !important; flex-direction: column;
-  }
-  body.mobile-shell[data-mtab="more"] #mobile-more-pane {
-    display: flex !important; flex-direction: column; overflow-y: auto;
-    gap: 14px; padding: 14px 14px 28px; -webkit-overflow-scrolling: touch;
-  }
-
-  /* Tab 1: Desk (Editorial Chat + Floating Composer) */
-  body.mobile-shell .desk > .panel-head { display: none; }
-  body.mobile-shell.exam-active .desk > .panel-head {
-    display: flex; padding: 10px 14px; background: #FFFFFF; border-bottom: 0.5px solid var(--line);
-  }
-  body.mobile-shell #anchors-row { display: none; }
-  body.mobile-shell .rubric-bar {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
-    padding: 7px 14px; background: rgba(255, 255, 255, 0.72);
-    border-bottom: 0.5px solid var(--line); flex-shrink: 0;
-  }
-  body.mobile-shell .lamp {
-    border: none; background: transparent; padding: 2px 0; border-radius: 0;
-    font-size: 11px; font-weight: 600; color: #94A3B8;
-    justify-content: center; gap: 5px; white-space: nowrap;
-  }
-  body.mobile-shell .lamp-dot { width: 5.5px; height: 5.5px; }
-  body.mobile-shell .lamp.on { background: transparent; border: none; color: var(--pine); }
-  body.mobile-shell .lamp.warn { background: transparent; border: none; color: var(--brick); }
-
-  body.mobile-shell .subq-bar {
-    background: #FFFFFF; border-bottom: 0.5px solid var(--line);
-    padding: 8px 14px; gap: 8px; flex-shrink: 0;
-  }
-  body.mobile-shell .subq-label { min-width: 110px; font-size: 12.5px; font-weight: 600; color: var(--ink); }
-  body.mobile-shell .subq-actions .btn-sm {
-    border-radius: 999px; font-size: 11px; font-weight: 600; padding: 4px 9px;
-    border: 0.5px solid var(--line); background: var(--bg-soft); color: var(--ink-2);
-  }
-  body.mobile-shell .subq-actions .btn-primary { background: var(--navy); color: #fff; border-color: var(--navy); }
-  body.mobile-shell .subq-actions .btn-gold { background: var(--gold-bg); color: var(--gold); border-color: var(--gold-bd); }
-  body.mobile-shell .subq-drawer { max-height: 44vh; gap: 6px; padding-top: 8px; border-top: 0.5px solid var(--line); }
-  body.mobile-shell .sq-item {
-    border-radius: 11px; padding: 9px 11px; border: 0.5px solid var(--line); font-size: 13px;
-  }
-  body.mobile-shell .sq-item.active { background: #F1F5F9; border-color: var(--navy); color: var(--navy); }
-  body.mobile-shell .ref-drawer {
-    max-height: 50vh; border-radius: 14px; border: 0.5px solid var(--line); padding: 12px; gap: 10px;
-    background: #FAFBFD;
-  }
-  body.mobile-shell .oral-card {
-    background: #F0FDF4; border: 0.5px solid var(--pine-bd); border-left: 3px solid var(--pine);
-    color: var(--ink); border-radius: 10px; font-size: 13.5px; font-weight: 500;
-  }
-  body.mobile-shell .lock-card {
-    background: #FFFBEB; border: 0.5px dashed #FCD34D; border-radius: 12px; color: #92400E; font-size: 12.5px;
-  }
-  body.mobile-shell .flaw-card { border-radius: 10px; font-size: 12.5px; }
-
-  body.mobile-shell .chat-feed {
-    flex: 1; min-height: 0; max-height: none; background: var(--bg);
-    padding: 14px 14px 20px; gap: 12px; -webkit-overflow-scrolling: touch;
-  }
-  body.mobile-shell .bubble {
-    max-width: 92%; font-size: 14.5px; line-height: 1.62; padding: 12px 14px;
-    animation: mBubbleIn .2s ease-out;
-  }
-  body.mobile-shell .bubble.interviewer {
-    background: #FFFFFF; border: 0.5px solid rgba(15, 23, 42, 0.07);
-    border-left: 0.5px solid rgba(15, 23, 42, 0.07);
-    border-radius: 18px 18px 18px 5px;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.035);
-    color: var(--ink);
-  }
-  body.mobile-shell .bubble.user {
-    background: #0F172A; color: #F8FAFC;
-    border-radius: 18px 18px 5px 18px;
-    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.14);
-  }
-  body.mobile-shell .bubble-meta {
-    font-size: 11px; font-weight: 600; color: var(--muted); margin-bottom: 5px;
-  }
-  body.mobile-shell .bubble.user .bubble-meta { color: rgba(248, 250, 252, 0.65); }
-  body.mobile-shell .reveal-box {
-    margin-top: 10px; padding: 10px 12px; border-radius: 11px;
-    background: var(--gold-bg); border: 0.5px solid var(--gold-bd); border-left: 3px solid var(--gold);
-    font-size: 13px; line-height: 1.55;
-  }
-  body.mobile-shell .honesty-alert {
-    margin-top: 10px; padding: 9px 12px; border-radius: 11px;
-    background: var(--brick-bg); border: 0.5px solid var(--brick-bd); border-left: 3px solid var(--brick);
-    font-size: 12.5px; font-weight: 600;
-  }
-
-  /* Unified Floating Composer Dock */
-  body.mobile-shell .composer {
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    border-top: 0.5px solid var(--line);
-    padding: 8px 12px 10px; gap: 8px; flex-shrink: 0;
-  }
-  body.mobile-shell .composer .voice-strip { display: none !important; }
-  body.mobile-shell .composer .voice-strip:has(#audio-preview:not(.hidden)) {
-    display: flex !important; padding: 4px 6px; border: none; background: transparent;
-  }
-  body.mobile-shell .composer .voice-strip:has(#audio-preview:not(.hidden)) .voice-left { display: none; }
-  body.mobile-shell .composer .audio-preview { width: 100%; max-width: none; height: 32px; }
-  body.mobile-shell .composer .btn-row { display: none !important; }
-  body.mobile-shell .m-pill-actions {
-    display: flex; gap: 6px; overflow-x: auto; flex-wrap: nowrap;
-    scrollbar-width: none; -webkit-overflow-scrolling: touch;
-  }
-  body.mobile-shell .m-pill-actions::-webkit-scrollbar { display: none; }
-  body.mobile-shell .m-pill-actions .btn {
-    flex-shrink: 0; padding: 5px 11px; font-size: 12px; font-weight: 600;
-    border-radius: 999px; background: var(--bg-soft); color: var(--ink-2);
-    border: 0.5px solid rgba(15, 23, 42, 0.06);
-    transition: transform .12s ease, background .12s ease;
-  }
-  body.mobile-shell .m-pill-actions .btn:active { transform: scale(0.95); background: #E2E8F0; }
-  body.mobile-shell .m-pill-actions .btn.recording {
-    background: var(--brick-bg); color: var(--brick); border-color: var(--brick-bd);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700;
-  }
-  body.mobile-shell .m-compose-row {
-    display: flex; align-items: flex-end; gap: 8px;
-    background: var(--bg-soft); border: 1px solid rgba(15, 23, 42, 0.07);
-    border-radius: 22px; padding: 4px 5px 4px 14px;
-    transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
-  }
-  body.mobile-shell .m-compose-row:focus-within {
-    background: #FFFFFF; border-color: var(--ink);
-    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.06);
-  }
-  body.mobile-shell textarea#answer-input {
-    flex: 1; min-height: 36px; max-height: 112px; resize: none;
-    border: none; background: transparent; box-shadow: none; outline: none;
-    font-size: 16px; line-height: 1.45; padding: 7px 0; color: var(--ink);
-  }
-  body.mobile-shell textarea#answer-input::placeholder { color: #94A3B8; font-size: 14.5px; }
-  body.mobile-shell .m-send-btn {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 34px; height: 34px; padding: 0; border-radius: 999px;
-    background: var(--navy); color: #FFFFFF; border: none; flex-shrink: 0;
-    cursor: pointer; transition: transform .12s ease, opacity .12s ease;
-  }
-  body.mobile-shell .m-send-btn:active { transform: scale(0.9); opacity: 0.85; }
-
-  /* Tab 2: Skill Tree (Things 3 / Linear Mastery View) */
-  body.mobile-shell #tree-panel > .panel-head { display: none; }
-  body.mobile-shell .m-tree-hero {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    margin: 12px 14px 4px; padding: 15px 16px;
-    background: #FFFFFF; border: 0.5px solid var(--line); border-radius: 18px;
-    box-shadow: var(--shadow); flex-shrink: 0;
-  }
-  body.mobile-shell .m-hero-left { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-  body.mobile-shell .m-hero-k { font-size: 11.5px; font-weight: 600; color: var(--muted); }
-  body.mobile-shell .m-hero-val {
-    font-size: 22px; font-weight: 800; letter-spacing: -0.03em; color: var(--ink);
-    font-variant-numeric: tabular-nums; line-height: 1.1;
-  }
-  body.mobile-shell .m-hero-track {
-    height: 5px; width: 100%; border-radius: 999px; background: #E2E8F0; overflow: hidden; margin-top: 2px;
-  }
-  body.mobile-shell .m-hero-fill {
-    height: 100%; width: 0%; border-radius: 999px; background: var(--pine);
-    transition: width .3s ease;
-  }
-  body.mobile-shell .m-hero-sub { font-size: 11.5px; color: var(--muted); font-weight: 500; }
-  body.mobile-shell .m-hero-cta {
-    height: 38px; padding: 0 13px; border-radius: 999px; border: none;
-    background: var(--navy); color: #FFFFFF; font-size: 12.5px; font-weight: 700;
-    display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; cursor: pointer;
-    transition: transform .12s ease;
-  }
-  body.mobile-shell .m-hero-cta:active { transform: scale(0.95); }
-
-  body.mobile-shell #tree-panel .tree-filters {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
-    margin: 10px 14px 4px; padding: 3px;
-    background: rgba(15, 23, 42, 0.06); border: none; border-radius: 11px; flex-shrink: 0;
-  }
-  body.mobile-shell .tree-filter-btn {
-    border: none; background: transparent; color: var(--muted);
-    font-size: 12.5px; font-weight: 600; padding: 6px 8px; border-radius: 8px; cursor: pointer;
-    transition: background .15s ease, color .15s ease, box-shadow .15s ease;
-  }
-  body.mobile-shell .tree-filter-btn.active {
-    background: #FFFFFF; color: var(--ink); font-weight: 700;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
-  }
-  body.mobile-shell #tree-panel .tree-body {
-    flex: 1; max-height: none; overflow-y: auto; padding: 6px 14px 20px; gap: 8px;
-    -webkit-overflow-scrolling: touch;
-  }
-  body.mobile-shell .track-label {
-    font-size: 11.5px; font-weight: 700; color: var(--muted);
-    padding: 12px 4px 2px; letter-spacing: 0.01em;
-  }
-  body.mobile-shell .node-item {
-    background: #FFFFFF; border: 0.5px solid var(--line); border-radius: 16px;
-    padding: 13px 15px; gap: 7px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
-    transition: transform .12s ease, border-color .14s ease;
-  }
-  body.mobile-shell .node-item:active { transform: scale(0.985); }
-  body.mobile-shell .node-item.active { border: 1.5px solid var(--ink); background: #FFFFFF; }
-  body.mobile-shell .node-item.ready { background: #F0FDF4; border-color: var(--pine-bd); }
-  body.mobile-shell .node-id {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10.5px; font-weight: 700; color: var(--ink-2);
-    background: var(--bg-soft); padding: 2px 7px; border-radius: 6px;
-  }
-  body.mobile-shell .node-title { font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
-  body.mobile-shell .meter { width: 100%; gap: 4px; }
-  body.mobile-shell .seg { flex: 1; height: 4px; border-radius: 999px; background: #E2E8F0; }
-  body.mobile-shell .seg.on { background: var(--ink); }
-  body.mobile-shell .seg.on.pine { background: var(--pine); }
-  body.mobile-shell .mini-badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; }
-
-  /* Tab 3: Sandbox & Tools (Segmented iOS Cards) */
-  body.mobile-shell #tools-panel > .tabs {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
-    margin: 12px 14px 2px; padding: 3px;
-    background: rgba(15, 23, 42, 0.06); border: none; border-radius: 11px; flex-shrink: 0;
-  }
-  body.mobile-shell #tools-panel .tab-btn {
-    border: none; background: transparent; color: var(--muted);
-    font-size: 12.5px; font-weight: 600; padding: 6px 4px; border-radius: 8px;
-  }
-  body.mobile-shell #tools-panel .tab-btn.active {
-    background: #FFFFFF; color: var(--ink); font-weight: 700;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
-  }
-  body.mobile-shell #tools-panel .right-body {
-    flex: 1; overflow-y: auto; padding: 10px 14px 24px; -webkit-overflow-scrolling: touch;
-  }
-  body.mobile-shell .sb-box {
-    background: #FFFFFF; border: 0.5px solid var(--line); border-radius: 18px;
-    padding: 15px; gap: 10px; box-shadow: var(--shadow);
-  }
-  body.mobile-shell .sb-title { font-size: 14.5px; font-weight: 700; letter-spacing: -0.015em; }
-  body.mobile-shell .sb-card { border: 0.5px solid var(--line); border-radius: 12px; padding: 10px 11px; background: #FAFBFD; }
-  body.mobile-shell .quiz-btn {
-    height: 42px; border-radius: 12px; font-size: 13.5px; font-weight: 700; background: var(--navy);
-    transition: transform .12s ease;
-  }
-  body.mobile-shell .quiz-btn:active { transform: scale(0.975); }
-
-  /* Tab 4: Profile / Offline Hub */
-  body.mobile-shell .m-conn-hero {
-    background: linear-gradient(145deg, #0F172A, #1E293B);
-    color: #F8FAFC; border-radius: 20px; padding: 17px 16px;
-    display: flex; flex-direction: column; gap: 11px;
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
-  }
-  body.mobile-shell .m-conn-hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  body.mobile-shell .m-conn-hero-title { font-size: 15.5px; font-weight: 700; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
-  body.mobile-shell .m-conn-meta { font-size: 12px; color: #CBD5E1; line-height: 1.5; }
-  body.mobile-shell .m-conn-actions { display: flex; gap: 7px; flex-wrap: wrap; }
-  body.mobile-shell .m-hero-btn {
-    height: 34px; padding: 0 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
-    border: 0.5px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.1);
-    color: #FFFFFF; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
-    transition: transform .12s ease;
-  }
-  body.mobile-shell .m-hero-btn:active { transform: scale(0.95); }
-  body.mobile-shell .m-hero-btn.primary { background: #10B981; border-color: #10B981; color: #052E16; font-weight: 700; }
-
-  body.mobile-shell .more-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  body.mobile-shell .more-tile {
-    background: #FFFFFF; border: 0.5px solid var(--line); border-radius: 17px;
-    padding: 14px; font-size: 14px; font-weight: 700; color: var(--ink);
-    box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
-    transition: transform .12s ease;
-  }
-  body.mobile-shell .more-tile:active { transform: scale(0.965); border-color: rgba(15, 23, 42, 0.16); background: #FFFFFF; }
-  body.mobile-shell .more-tile-ico {
-    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
-    background: var(--bg-soft); color: var(--ink);
-  }
-  body.mobile-shell .more-tile-ico.emerald { background: var(--pine-bg); color: var(--pine); }
-  body.mobile-shell .more-tile-ico.amber { background: var(--gold-bg); color: var(--gold); }
-  body.mobile-shell .more-tile-ico.crimson { background: var(--brick-bg); color: var(--brick); }
-  body.mobile-shell .more-tile-text { display: flex; flex-direction: column; gap: 2px; text-align: left; }
-  body.mobile-shell .more-tile small { font-size: 11.5px; color: var(--muted); font-weight: 500; line-height: 1.35; }
-
-  body.mobile-shell #mobile-more-pane .field input,
-  body.mobile-shell #mobile-more-pane .field select {
-    height: 42px; border-radius: 11px; border: 0.5px solid rgba(15, 23, 42, 0.12);
-    background: #F8FAFC; padding: 0 12px; font-size: 15px; color: var(--ink);
-  }
-  body.mobile-shell #mobile-more-pane .field input:focus,
-  body.mobile-shell #mobile-more-pane .field select:focus {
-    outline: none; background: #FFFFFF; border-color: var(--ink);
-  }
-  body.mobile-shell .m-accordion summary {
-    cursor: pointer; font-size: 14px; font-weight: 700; color: var(--ink); list-style: none;
-    display: flex; justify-content: space-between; align-items: center;
-  }
-  body.mobile-shell .m-accordion summary::-webkit-details-marker { display: none; }
-  body.mobile-shell .m-accordion summary::after { content: "›"; font-size: 18px; color: var(--muted); transition: transform .15s ease; }
-  body.mobile-shell .m-accordion[open] summary::after { transform: rotate(90deg); }
-
-  /* Translucent Native Bottom Tab Bar */
-  body.mobile-shell .m-tabbar {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
-    background: rgba(255, 255, 255, 0.88);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border-top: 0.5px solid rgba(15, 23, 42, 0.08);
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  }
-  body.mobile-shell .m-tab-btn {
-    position: relative; background: transparent; border: none; padding: 4px 2px 5px;
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
-    font-size: 10.5px; font-weight: 600; color: #94A3B8; cursor: pointer;
-    transition: color .14s ease, transform .12s ease;
-  }
-  body.mobile-shell .m-tab-btn:active { transform: scale(0.92); }
-  body.mobile-shell .m-tab-btn.active { color: #0F172A; font-weight: 700; background: transparent; }
-  body.mobile-shell .m-tab-btn::after {
-    content: ""; width: 4px; height: 4px; border-radius: 999px;
-    background: transparent; transition: background .15s ease;
-  }
-  body.mobile-shell .m-tab-btn.active::after { background: #0F172A; }
-  body.mobile-shell .m-tab-dot {
-    position: absolute; top: 3px; right: calc(50% - 14px);
-    width: 7px; height: 7px; border-radius: 999px;
-    background: var(--pine); border: 1.5px solid #FFFFFF;
-  }
-
-  /* Native iOS Bottom-Sheet Modals */
-  body.mobile-shell .modal-mask {
-    align-items: flex-end; padding: 0;
-    background: rgba(15, 23, 42, 0.42);
-    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-  }
-  body.mobile-shell .modal {
-    border-radius: 22px 22px 0 0; border: none; border-top: 0.5px solid rgba(255, 255, 255, 0.6);
-    max-width: 100%; max-height: 90dvh;
-    padding: 10px 16px calc(22px + env(safe-area-inset-bottom));
-    animation: mSheetUp .24s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  body.mobile-shell .modal::before {
-    content: ""; display: block; width: 38px; height: 4px; border-radius: 999px;
-    background: #CBD5E1; margin: 0 auto 8px; flex-shrink: 0;
-  }
-
-  body.mobile-shell.exam-active .m-tabbar { display: none !important; }
-  body.mobile-shell.exam-active .studio { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
-  body.mobile-shell .toast {
-    bottom: calc(74px + env(safe-area-inset-bottom)); right: 16px; left: 16px;
-    text-align: center; border-radius: 999px; font-size: 12.5px; font-weight: 600;
-    background: rgba(15, 23, 42, 0.92); backdrop-filter: blur(12px);
-    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
-  }
-
-  /* Mac /m Preview Frame */
-  @media (min-width: 861px) {
-    html:has(body.mobile-shell) { background: #E9ECEF; }
-    body.mobile-shell {
-      max-width: 430px; margin: 0 auto;
-      border-left: 0.5px solid rgba(15, 23, 42, 0.12);
-      border-right: 0.5px solid rgba(15, 23, 42, 0.12);
-      box-shadow: 0 24px 80px rgba(15, 23, 42, 0.14);
-    }
-    body.mobile-shell .m-tabbar {
-      left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px;
-      border-left: 0.5px solid rgba(15, 23, 42, 0.12);
-      border-right: 0.5px solid rgba(15, 23, 42, 0.12);
-    }
-    body.mobile-shell .modal-mask { left: 50%; right: auto; transform: translateX(-50%); width: 100%; max-width: 430px; }
-  }
-
-  @media (max-width: 1140px) {
-    .studio { grid-template-columns: 1fr; }
-    .tree-body { max-height: 250px; }
-    .desk { min-height: auto; }
-  }
-  @media (max-width: 768px) {
-    .topbar { padding: 9px 11px; gap: 7px; }
-    .brand h1 { font-size: 14px; }
-    .tree-body { max-height: 200px; }
-    textarea#answer-input, .field input, .field textarea, .field select, .ref-input, .top-select { font-size: 16px; }
-    .top-select { max-width: 165px; padding: 5px 7px; }
-    .chat-feed { max-height: 360px; }
-    .modal { padding: 14px; border-radius: 14px; }
-  }
-</style>
+<link rel="stylesheet" href="/styles.css">
+<title>Super Interviewer · 超级面试官</title>
 </head>
 <body>
+  <!-- Desktop Frosted 56px Header -->
   <header class="topbar">
-    <div class="brand">
-      <div class="brand-logo">SI</div>
-      <div>
-        <h1>Super Interviewer V0.5</h1>
-        <span class="brand-sub">Mac 三栏工作台 · 手机 PWA 离线口袋 · 外出直连 Gemini API</span>
-      </div>
-    </div>
-    <div class="top-controls">
-      <span id="summary-pill" class="stat-pill">🎯 母题 0/0</span>
+    <div class="top-left">
+      <div class="brand-logo" aria-hidden="true">SI</div>
       <select id="ws-select" class="top-select" title="切换工作区"></select>
-      <select id="persona-select" class="top-select" title="切换面试官人格透镜"></select>
-      <select id="provider-select" class="top-select" title="切换订阅模型通道"></select>
-      <button id="btn-ping" class="top-btn ping" type="button" title="验活当前模型通道">⚡</button>
-      <button id="btn-lang" class="top-btn" type="button" title="切换中文 / Simple English 外企口语档">🇨🇳 中文</button>
-      <button id="btn-diag" class="top-btn pine" type="button" title="跳到下一个未摸底战区，一击答透免修直通 Lv.4">⚡ 闪电摸底</button>
-      <button id="btn-exam" class="top-btn accent" type="button" title="收起侧栏开启 30 分钟全真盲盒模考">🥊 30m 盲测</button>
-      <button id="btn-cheat" class="top-btn" type="button" title="考前 15 分钟一页纸死穴急救卡">📄 急救卡</button>
-      <button id="btn-scout" class="top-btn" type="button" title="面后 3m 复盘 / 项目战功随手记 / 冷启动建库">➕ 复盘·战功·建库</button>
-      <button id="btn-bank" class="top-btn" type="button" title="SQLite 母题库">📚</button>
-      <button id="btn-mobile" class="top-btn" type="button" title="手机同一 Wi-Fi 访问地址">📱</button>
-      <button id="btn-config" class="top-btn" type="button" title="Ollama/API 设置">⚙</button>
+      <span id="summary-pill" class="stat-pill">母题 0/0</span>
+    </div>
+
+    <button id="btn-cmdk" class="cmdk-trigger" type="button" title="全局模糊搜索 (⌘K)">
+      <span class="cmdk-trigger-left">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <span id="cmdk-placeholder">搜索全部题库与战区...</span>
+      </span>
+      <span class="kbd">⌘K</span>
+    </button>
+
+    <div class="top-right">
+      <button id="btn-diag" class="top-btn obsidian" type="button" title="智能挑出当前最高回报的下一关">今日推荐</button>
+      <button id="btn-exam" class="top-btn" type="button" title="开启 30 分钟全真盲盒模考">30m 盲测</button>
+      <button id="btn-cheat" class="top-btn" type="button" title="考前 15 分钟一页纸急救卡">急救卡</button>
+      <button id="btn-scout" class="top-btn" type="button" title="面后复盘 / 项目战功 / 冷启动建库">复盘·战功</button>
+      <button id="btn-lang" class="top-btn" type="button" title="切换中文 / Simple English">中</button>
+      <button id="btn-bank" class="top-btn circle" type="button" title="SQLite 行业母题库" aria-label="母题库">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      </button>
+      <button id="btn-mobile" class="top-btn circle" type="button" title="手机访问与本机 HTTPS" aria-label="手机端">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+      </button>
+      <button id="btn-config" class="top-btn circle" type="button" title="设置与备份" aria-label="设置">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
     </div>
   </header>
 
+  <!-- Mobile Frosted Header -->
   <header class="m-topbar">
     <button id="m-title-btn" class="m-title-wrap" type="button" title="切换战区">
       <span id="m-conn-dot" class="m-conn-dot"></span>
@@ -822,7 +62,7 @@
         <span id="m-sync-cnt">0</span>
       </button>
       <button id="m-btn-lang" class="m-icon-btn" type="button" title="切换中/EN">中</button>
-      <button id="m-btn-cheat" class="m-icon-btn circle" type="button" title="考前 15 分钟急救卡" aria-label="急救卡">
+      <button id="m-btn-cheat" class="m-icon-btn circle" type="button" title="急救卡" aria-label="急救卡">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
       </button>
     </div>
@@ -831,8 +71,9 @@
   <div class="banner-wrap"><div id="prov-banner" class="prov-banner hidden"></div></div>
 
   <main class="studio">
+    <!-- Left: Skill Tree -->
     <aside id="tree-panel" class="panel">
-      <div class="panel-head"><h2>闯关技能树</h2><span id="tree-count" class="panel-sub">0 关</span></div>
+      <div class="panel-head"><h2>闯关战区</h2><span id="tree-count" class="panel-sub">0 关</span></div>
       <div class="m-tree-hero">
         <div class="m-hero-left">
           <span class="m-hero-k">必考母题进度</span>
@@ -842,8 +83,12 @@
         </div>
         <button id="m-hero-diag" class="m-hero-cta" type="button">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          <span>闪电摸底</span>
+          <span>今日推荐</span>
         </button>
+      </div>
+      <div class="tree-search-wrap">
+        <svg class="tree-search-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="tree-search" class="tree-search" type="search" placeholder="筛选战区或题目关键词">
       </div>
       <div class="tree-filters">
         <button class="tree-filter-btn active" type="button" data-tf="all">全部</button>
@@ -853,62 +98,56 @@
       <div id="tree-body" class="tree-body"></div>
     </aside>
 
+    <!-- Center: Interview Desk -->
     <section class="panel desk">
       <div class="panel-head">
-        <div>
-          <h2 id="active-title">请选择左侧关卡开练</h2>
+        <div style="min-width:0;">
+          <h2 id="active-title">请选择战区开始</h2>
           <span id="active-meta" class="panel-sub"></span>
         </div>
-        <div id="desk-pills" style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+        <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
           <span id="exam-timer-pill" class="exam-timer-pill hidden">30:00</span>
-          <button id="btn-exam-finish" class="btn btn-sm btn-primary hidden" type="button">🏁 提前交卷</button>
-          <button id="btn-exam-exit" class="btn btn-sm hidden" type="button">退出模考</button>
-          <span id="zone-pill" class="mini-badge mb-muted">🟢 实绩</span>
+          <button id="btn-exam-finish" class="btn btn-sm btn-primary hidden" type="button">提前交卷</button>
+          <button id="btn-exam-exit" class="btn btn-sm hidden" type="button">退出</button>
+          <span id="zone-pill" class="mini-badge mb-muted">实绩</span>
           <span id="stuck-pill" class="mini-badge mb-muted">连卡 0/3</span>
         </div>
       </div>
+
+      <div id="desk-model-bar" class="desk-model-bar">
+        <select id="persona-select" class="desk-select" title="切换面试官人格透镜"></select>
+        <select id="provider-select" class="desk-select" title="切换订阅模型通道"></select>
+        <button id="btn-ping" class="btn btn-sm" type="button" title="验活当前模型通道">验活通道</button>
+      </div>
+
       <div id="rubric-bar" class="rubric-bar"></div>
       <div id="anchors-row" class="anchors-row"></div>
       <div id="subq-bar" class="subq-bar hidden"></div>
       <div id="chat-feed" class="chat-feed"></div>
 
       <div class="composer">
-        <div class="voice-strip">
-          <div class="voice-left">
-            <button id="btn-record" class="btn btn-brick" type="button">🎙️ 60s 开口录音</button>
-            <div class="timer-track"><div id="timer-fill" class="timer-fill"></div></div>
-            <span id="timer-num" class="timer-num">60s</span>
-          </div>
-          <audio id="audio-preview" class="audio-preview hidden" controls></audio>
+        <audio id="audio-preview" class="audio-preview hidden" controls></audio>
+        <div class="composer-top-pills">
+          <button id="act-reveal" class="btn btn-pill" type="button">点透</button>
+          <button id="act-backfill" class="btn btn-pill" type="button">+1级补课</button>
+          <button id="act-oral" class="btn btn-pill" type="button">提交 Lv.4</button>
+          <button id="act-record" class="btn btn-pill" type="button">60s 计时</button>
         </div>
-        <div class="m-pill-actions">
-          <button id="m-act-reveal" class="btn" type="button">点透</button>
-          <button id="m-act-backfill" class="btn" type="button">+1级补课</button>
-          <button id="m-act-oral" class="btn" type="button">提交 Lv.4</button>
-          <button id="m-act-record" class="btn" type="button">60s 计时</button>
-        </div>
-        <div class="m-compose-row">
-          <textarea id="answer-input" placeholder="用大白话作答（Cmd/Ctrl + Enter 发送）"></textarea>
-          <button id="m-btn-send" class="m-send-btn" type="button" aria-label="发送回答">
+        <div class="compose-capsule">
+          <textarea id="answer-input" rows="1" placeholder="用大白话作答（Cmd/Ctrl + Enter 发送）"></textarea>
+          <button id="btn-send" class="send-circle" type="button" aria-label="发送回答">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
           </button>
-        </div>
-        <div class="btn-row">
-          <div class="btn-group">
-            <button id="btn-reveal" class="btn btn-gold" type="button">💡 点透</button>
-            <button id="btn-backfill" class="btn" type="button" style="background:var(--gold-bg);border-color:var(--gold-bd);color:#78350F;">🎓 +1级补课</button>
-            <button id="btn-oral" class="btn btn-pine" type="button">🏆 提交 Lv.4 脱稿</button>
-          </div>
-          <button id="btn-send" class="btn btn-primary" type="button">发送回答 ↵</button>
         </div>
       </div>
     </section>
 
+    <!-- Right: Sandbox, Backfill & Diff -->
     <aside id="tools-panel" class="panel">
       <div class="tabs">
-        <button id="tab-sandbox" class="tab-btn active" type="button">🧮 沙盘</button>
-        <button id="tab-backfill" class="tab-btn" type="button">📐 +1级补课图</button>
-        <button id="tab-diff" class="tab-btn" type="button">⚡ 蜕变&amp;错题</button>
+        <button id="tab-sandbox" class="tab-btn active" type="button">沙盘</button>
+        <button id="tab-backfill" class="tab-btn" type="button">+1级补课</button>
+        <button id="tab-diff" class="tab-btn" type="button">蜕变·错题</button>
       </div>
       <div class="right-body">
         <div id="sandbox-pane"></div>
@@ -917,14 +156,14 @@
           <div id="ba-before" class="ba-card ba-before"></div>
           <div id="ba-after" class="ba-card ba-after"></div>
           <div>
-            <div class="track-label" style="margin-bottom:5px;">卡壳盲区错题本（全局）</div>
+            <div class="track-label" style="margin-bottom:4px;">全局盲区错题本</div>
             <div id="spot-list" class="spot-list"></div>
           </div>
         </div>
       </div>
     </aside>
 
-    <!-- 手机端第 4 Tab：我的 / 离线口袋 / 外出直连 API -->
+    <!-- Mobile Tab 4: Profile / Offline Hub -->
     <section id="mobile-more-pane">
       <div class="m-conn-hero">
         <div class="m-conn-hero-top">
@@ -955,7 +194,7 @@
         </button>
         <button id="mm-act-exam" class="more-tile" type="button">
           <span class="more-tile-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg></span>
-          <span class="more-tile-text"><span>30m 盲测</span><small>需连 Mac · 黑白判决单</small></span>
+          <span class="more-tile-text"><span>30m 盲测</span><small>离线填 Key 也能打</small></span>
         </button>
         <button id="mm-act-cheat" class="more-tile" type="button">
           <span class="more-tile-ico amber"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span>
@@ -980,14 +219,8 @@
           <label>Base URL</label>
           <input id="mm-api-base" type="text" placeholder="https://api.deepseek.com/v1">
         </div>
-        <div class="field">
-          <label>模型名</label>
-          <input id="mm-api-model" type="text" placeholder="gemini-2.5-flash">
-        </div>
-        <div class="field">
-          <label>API Key</label>
-          <input id="mm-api-key" type="password" placeholder="粘贴你的 API Key">
-        </div>
+        <div class="field"><label>模型名</label><input id="mm-api-model" type="text" placeholder="gemini-2.5-flash"></div>
+        <div class="field"><label>API Key</label><input id="mm-api-key" type="password" placeholder="粘贴你的 API Key"></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
           <button id="mm-btn-save-api" class="btn btn-primary" style="height:40px;border-radius:11px;font-size:13px;" type="button">保存配置</button>
           <button id="mm-btn-ping-api" class="btn" style="height:40px;border-radius:11px;font-size:13px;background:var(--bg-soft);" type="button">测通 API</button>
@@ -996,12 +229,12 @@
       </div>
 
       <div class="sb-box">
-        <div class="sb-title">工作区与面试官</div>
+        <div class="sb-title">工作区、备份与题库</div>
         <div class="field"><label>当前工作区</label><select id="mm-ws-select"></select></div>
         <div class="field"><label>面试官人格透镜</label><select id="mm-persona-select"></select></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:2px;">
           <button id="mm-btn-bank" class="btn btn-sm" style="border-radius:999px;padding:6px 12px;" type="button">母题库</button>
-          <button id="mm-btn-export" class="btn btn-sm" style="border-radius:999px;padding:6px 12px;" type="button">导出快照</button>
+          <button id="mm-btn-export" class="btn btn-sm" style="border-radius:999px;padding:6px 12px;" type="button">导出备份</button>
           <button id="mm-btn-import" class="btn btn-sm" style="border-radius:999px;padding:6px 12px;" type="button">导入快照</button>
           <input id="mm-import-file" type="file" accept="application/json,.json" class="hidden">
         </div>
@@ -1017,6 +250,7 @@
     </section>
   </main>
 
+  <!-- Mobile Bottom Tab Bar -->
   <nav class="m-tabbar" aria-label="手机端底部导航">
     <button class="m-tab-btn active" type="button" data-mtab="desk">
       <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
@@ -1037,105 +271,86 @@
     </button>
   </nav>
 
-  <!-- 统一 3 合 1 弹窗：面后 3m 复盘 / 项目战功随手记 / V0.3 冷启动建库 -->
+  <!-- Cmd+K Instant Fuzzy Search Palette -->
+  <div id="cmdk-modal" class="modal-mask hidden">
+    <div class="modal cmdk-box">
+      <div class="cmdk-input-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="cmdk-input" type="text" placeholder="输入关键词瞬跳战区或具体题目..." autocomplete="off">
+        <button class="btn btn-sm" type="button" onclick="closeModals()">Esc</button>
+      </div>
+      <div id="cmdk-results" class="cmdk-results"></div>
+      <div class="cmdk-foot">
+        <span>↑↓ 选择 · Enter 跳转 · 支持离线瞬搜</span>
+        <span id="cmdk-count" class="mono">0</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3-in-1 Modal: Debrief / Brag / Cold-Start -->
   <div id="scout-modal" class="modal-mask hidden">
     <div class="modal">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3>➕ 复盘 · 战功蓄水 · 冷启动建库</h3>
-        <button class="btn" type="button" onclick="closeModals()">关闭</button>
+      <div class="modal-head"><h3>复盘 · 战功 · 冷启动建库</h3><button class="btn btn-sm" type="button" onclick="closeModals()">关闭</button></div>
+      <div class="tabs">
+        <button id="mtab-debrief" class="tab-btn active" type="button">面后 3m 复盘</button>
+        <button id="mtab-brag" class="tab-btn" type="button">战功随手记</button>
+        <button id="mtab-cold" class="tab-btn" type="button">冷启动建库</button>
       </div>
-      <div class="tabs" style="border:1px solid var(--line);border-radius:10px;padding:4px;">
-        <button id="mtab-debrief" class="tab-btn active" type="button">🩹 面后 3m 复盘</button>
-        <button id="mtab-brag" class="tab-btn" type="button">🎖️ 项目战功随手记</button>
-        <button id="mtab-cold" class="tab-btn" type="button">🚀 冷启动建库</button>
-      </div>
-
-      <!-- Tab 1: Post-Interview 3m Debrief -->
       <div id="mpane-debrief" class="stack">
-        <p style="font-size:12px;color:var(--muted);">刚真机面完立刻趁热倒进来（30 秒语音或打字）：自动关联你的本地代码、锻造下次怎么接的 30 秒补救人话版，标星入 SQLite 并置顶进明天 <strong>🔥 回马枪</strong>。</p>
-        <div class="field">
-          <label>公司 / 轮次标签</label>
-          <input id="db-company" type="text" placeholder="例如：某外企一面 / 跨境电商技术终面">
-        </div>
-        <div class="field">
-          <label>刚才哪道题没接好、面试官怎么追问的？（每行一题或整段语音口述）</label>
-          <textarea id="db-text" style="min-height:105px;" placeholder="例如：问我 Redis 扣库存成功 MySQL 回滚怎么修，我当时没讲出状态机阶段和定时对账..."></textarea>
-        </div>
-        <button id="btn-db-submit" class="btn btn-primary" type="button">🔥 锻造补救话术并置顶回马枪</button>
+        <p style="font-size:12px;color:var(--muted);">刚真机面完趁热倒进来：自动关联本地代码、锻造下次怎么接的 30 秒人话版，标星入 SQLite 并置顶进明天回马枪。</p>
+        <div class="field"><label>公司 / 轮次标签</label><input id="db-company" type="text" placeholder="例如：某外企一面 / 技术终面"></div>
+        <div class="field"><label>哪道题没接好、面试官怎么追问的？</label><textarea id="db-text" style="min-height:105px;" placeholder="每行一题或整段口述..."></textarea></div>
+        <button id="btn-db-submit" class="btn btn-primary" type="button" style="height:40px;">锻造补救话术并置顶回马枪</button>
       </div>
-
-      <!-- Tab 2: Year-Round Brag Doc Harvester -->
       <div id="mpane-brag" class="stack hidden">
-        <p style="font-size:12px;color:var(--muted);">平时每修完大坑/发完版本就随手存一笔：抓真实 Git diff + 你 30 秒口述，冻成带代码行号的未来面试战区卡，并生成 Obsidian Markdown（告别两年后靠回忆考古）。</p>
+        <p style="font-size:12px;color:var(--muted);">修完大坑/发完版本随手存一笔：抓真实 Git diff + 30 秒口述，冻成带代码行号的未来面试战区卡。</p>
         <div class="field">
           <label>本地 Git 仓库路径</label>
-          <div style="display:flex;gap:6px;">
-            <input id="br-repo" type="text" style="flex:1;" placeholder="例如：/path/to/your-project">
-            <button id="btn-br-git" class="btn" type="button">🔍 读最近提交</button>
-          </div>
+          <div style="display:flex;gap:6px;"><input id="br-repo" type="text" style="flex:1;" placeholder="/path/to/your-project"><button id="btn-br-git" class="btn" type="button">读提交</button></div>
         </div>
         <div id="br-commit-wrap" class="field hidden">
-          <label>选择本次代表提交（自动跳过 .env/私钥）</label>
+          <label>选择代表提交（自动跳过 .env/私钥）</label>
           <select id="br-commit"></select>
-          <pre id="br-diff" class="code-ev-pre" style="background:#0F172A;border-radius:8px;max-height:110px;"></pre>
+          <pre id="br-diff" class="code-ev-pre" style="border-radius:9px;max-height:110px;"></pre>
         </div>
-        <div class="field">
-          <label>30 秒战功口述（当时啥现象 / 排除了什么 / 指标动了多少）</label>
-          <textarea id="br-story" style="min-height:92px;" placeholder="例如：首页图片太慢用 HAR 抓到首屏 24MB，改同步生成 WebP，对账 3011 张零缺失..."></textarea>
-        </div>
-        <button id="btn-br-submit" class="btn btn-pine" type="button">🎖️ 冻结为未来面试战区 &amp; 生成 Obsidian 卡</button>
+        <div class="field"><label>30 秒战功口述（现象 / 排查 / 指标）</label><textarea id="br-story" style="min-height:92px;" placeholder="例如：首屏图片过大改同步 WebP，对账 3011 张零缺失..."></textarea></div>
+        <button id="btn-br-submit" class="btn btn-pine" type="button" style="height:40px;">冻结为战区卡 &amp; 生成 Obsidian MD</button>
         <div id="br-out" class="stack hidden">
-          <div style="display:flex;justify-content:space-between;align-items:center;"><span class="panel-sub">Obsidian Markdown 战功卡（可直接归档大脑）</span><button class="btn btn-sm" type="button" id="btn-br-copy">📋 复制 MD</button></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;"><span class="panel-sub">Obsidian Markdown 战功卡</span><button class="btn btn-sm" type="button" id="btn-br-copy">复制 MD</button></div>
           <pre id="br-md" class="md-out"></pre>
         </div>
       </div>
-
-      <!-- Tab 3: V0.3 Claim-Evidence-Gap Cold-Start -->
       <div id="mpane-cold" class="stack hidden">
-        <p style="font-size:12px;color:var(--muted);">对撞「简历主张 vs 本地源码方法体/坏味道 vs 目标 JD」，15 秒拆出 <strong>5–8 个攻防战区</strong>（🟢 实绩验真 / 🟡 +1级缺口 / 🔴 穿帮雷区），自动建独立 <code>private/</code> 库（零污染示例库）。</p>
-        <div class="field">
-          <label>新实战库名称（可选，留空按推断赛道命名）</label>
-          <input id="sc-title" type="text" placeholder="例如：高并发电商后端冲刺 / AI Agent 架构">
-        </div>
-        <div class="field">
-          <label>本地 Git 仓库或项目路径（绑定后过招时实时只读提取真实方法体源码）</label>
-          <input id="sc-repo" type="text" placeholder="例如：/path/to/your-project">
-        </div>
-        <div class="field">
-          <label>简历核心主张（粘贴 3–12 行）</label>
-          <textarea id="sc-resume" placeholder="粘贴你负责过的模块、业务指标或技术栈..."></textarea>
-        </div>
-        <div class="field">
-          <label>目标岗位 JD（可选，用于对撞缺口）</label>
-          <textarea id="sc-jd" style="min-height:60px;" placeholder="可选粘贴目标岗位要求..."></textarea>
-        </div>
+        <p style="font-size:12px;color:var(--muted);">对撞「简历主张 vs 本地源码 vs 目标 JD」，拆出 5–8 个攻防战区，建独立 <code>private/</code> 库（零污染示例库）。</p>
+        <div class="field"><label>新实战库名称（可选）</label><input id="sc-title" type="text" placeholder="例如：高并发电商后端冲刺"></div>
+        <div class="field"><label>本地 Git 仓库路径</label><input id="sc-repo" type="text" placeholder="/path/to/your-project"></div>
+        <div class="field"><label>简历核心主张</label><textarea id="sc-resume" placeholder="粘贴你负责过的模块、业务指标或技术栈..."></textarea></div>
+        <div class="field"><label>目标岗位 JD（可选）</label><textarea id="sc-jd" style="min-height:60px;" placeholder="可选粘贴目标岗位要求..."></textarea></div>
         <details style="font-size:12px;color:var(--ink-2);">
-          <summary style="cursor:pointer;font-weight:800;color:var(--navy);">📥 可选：挂载你之前和 ChatGPT/Claude 聊过的 Markdown 面经笔记</summary>
-          <div class="field" style="margin-top:6px;">
-            <textarea id="sc-notes" style="min-height:72px;" placeholder="直接粘贴含 ### Q1 ... 的 Markdown 复盘笔记，自动解析挂载到新战区..."></textarea>
-          </div>
+          <summary style="cursor:pointer;font-weight:700;">可选：挂载历史 Markdown 面经笔记</summary>
+          <div class="field" style="margin-top:6px;"><textarea id="sc-notes" style="min-height:72px;" placeholder="直接粘贴含 ### Q1 ... 的 Markdown..."></textarea></div>
         </details>
-        <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;">
-          <label style="display:flex;align-items:center;gap:6px;font-weight:700;"><input type="checkbox" id="sc-new-ws" checked> 创建全新独立 private/ 实战库（不覆盖现有库与 Demo）</label>
-          <label style="display:flex;align-items:center;gap:6px;font-weight:700;"><input type="checkbox" id="sc-web" checked> 启用订阅 CLI 联网补充行业深水真题</label>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px;">
+          <label style="display:flex;align-items:center;gap:6px;font-weight:600;"><input type="checkbox" id="sc-new-ws" checked> 创建独立 private/ 实战库</label>
+          <label style="display:flex;align-items:center;gap:6px;font-weight:600;"><input type="checkbox" id="sc-web" checked> 联网补充行业深水真题</label>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button id="btn-sc-preview" class="btn" type="button">第 1 步：预览行业 &amp; 源码坏味道</button>
-          <button id="btn-sc-run" class="btn btn-primary" type="button">第 2 步：对撞建库并进入闪电摸底</button>
+          <button id="btn-sc-preview" class="btn" type="button">预览行业 &amp; 坏味道</button>
+          <button id="btn-sc-run" class="btn btn-primary" type="button">对撞建库并开练</button>
         </div>
         <div id="sc-preview-out" class="stack hidden"></div>
       </div>
     </div>
   </div>
 
-  <!-- 考前 15 分钟一页纸死穴急救卡 -->
+  <!-- 15m Pre-Interview Cheat Sheet -->
   <div id="cheat-modal" class="modal-mask hidden">
     <div class="modal" style="max-width:740px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-        <h3>📄 考前 15 分钟一页纸死穴急救卡</h3>
+      <div class="modal-head">
+        <h3>考前 15 分钟一页纸急救卡</h3>
         <div style="display:flex;gap:6px;">
-          <button class="btn btn-sm" type="button" id="btn-cheat-copy">📋 复制 Obsidian MD</button>
-          <button class="btn btn-sm btn-pine" type="button" id="btn-cheat-dl">⬇️ 下载 .md</button>
+          <button class="btn btn-sm" type="button" id="btn-cheat-copy">复制 MD</button>
+          <button class="btn btn-sm btn-pine" type="button" id="btn-cheat-dl">下载 .md</button>
           <button class="btn btn-sm" type="button" onclick="closeModals()">关闭</button>
         </div>
       </div>
@@ -1144,1482 +359,67 @@
     </div>
   </div>
 
-  <!-- SQLite 行业母题库面板 -->
+  <!-- SQLite Domain Question Bank -->
   <div id="bank-modal" class="modal-mask hidden">
     <div class="modal">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3>📚 本地 SQLite 行业母题库</h3>
-        <button class="btn" type="button" onclick="closeModals()">关闭</button>
-      </div>
-      <div class="tabs" style="border:1px solid var(--line);border-radius:10px;padding:4px;">
+      <div class="modal-head"><h3>本地 SQLite 行业母题库</h3><button class="btn btn-sm" type="button" onclick="closeModals()">关闭</button></div>
+      <div class="tabs" style="grid-template-columns:1fr 1fr;">
         <button id="btab-list" class="tab-btn active" type="button">浏览 / 筛选母题</button>
-        <button id="btab-paste" class="tab-btn" type="button">📋 粘贴外部面经一键入库</button>
+        <button id="btab-paste" class="tab-btn" type="button">粘贴外部面经入库</button>
       </div>
       <div id="bpane-list" class="stack">
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <select id="bank-domain" style="padding:6px 9px;border:1px solid var(--line);border-radius:8px;font-size:12px;"></select>
+          <select id="bank-domain" class="desk-select" style="height:32px;max-width:260px;"></select>
           <span id="bank-stats" class="panel-sub"></span>
         </div>
         <div id="bank-list" class="bank-list"></div>
       </div>
       <div id="bpane-paste" class="stack hidden">
-        <p style="font-size:12px;color:var(--muted);">无需逆向爬虫：把在牛客/脉脉/技术博客看到的真实面经直接粘进来，自动提炼测谎点与生产指标存入本地 SQLite。</p>
+        <p style="font-size:12px;color:var(--muted);">把牛客/脉脉/技术博客看到的真实面经粘进来，自动提炼测谎点存入本地 SQLite。</p>
         <div class="field"><label>所属行业（留空自动推断）</label><input id="paste-domain" type="text" placeholder="如：分布式电商与清结算"></div>
-        <div class="field"><label>面经 / 真题原文</label><textarea id="paste-text" style="min-height:110px;" placeholder="每行一题或直接整段粘贴..."></textarea></div>
-        <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;"><input type="checkbox" id="paste-graft" checked> 提炼后同时嫁接前 3 题为工作区闯关节点</label>
-        <button id="btn-paste-submit" class="btn btn-primary" type="button">提炼并写入 SQLite 题库</button>
+        <div class="field"><label>面经 / 真题原文</label><textarea id="paste-text" style="min-height:110px;"></textarea></div>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;"><input type="checkbox" id="paste-graft" checked> 同时嫁接前 3 题为工作区战区</label>
+        <button id="btn-paste-submit" class="btn btn-primary" type="button" style="height:40px;">提炼并入库</button>
       </div>
     </div>
   </div>
 
-  <!-- 原版复盘手册查看器 -->
+  <!-- Original Manual Viewer -->
   <div id="manual-modal" class="modal-mask hidden">
     <div class="modal" style="max-width:860px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <h3 id="manual-title">📄 原版复盘手册</h3>
-        <button class="btn" type="button" onclick="closeModals()">关闭</button>
-      </div>
+      <div class="modal-head"><h3 id="manual-title">原版复盘手册</h3><button class="btn btn-sm" type="button" onclick="closeModals()">关闭</button></div>
       <div id="manual-meta" class="panel-sub"></div>
       <pre id="manual-content" class="manual-pre"></pre>
     </div>
   </div>
 
-  <!-- 手机局域网访问弹窗 -->
+  <!-- Mobile Access & HTTPS Modal -->
   <div id="mobile-modal" class="modal-mask hidden">
-    <div class="modal" style="max-width:500px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3>📱 手机局域网访问</h3>
-        <button class="btn" type="button" onclick="closeModals()">关闭</button>
-      </div>
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-head"><h3>手机访问与本机 HTTPS</h3><button class="btn btn-sm" type="button" onclick="closeModals()">关闭</button></div>
       <p id="mob-status" style="font-size:12.5px;color:var(--muted);"></p>
       <div id="mob-urls" class="stack"></div>
-      <div class="sb-card warn" style="font-size:12px;line-height:1.55;">
-        <strong>排查小贴士：</strong><br>
-        1. 手机与 Mac 必须连在<strong>同一个 Wi-Fi</strong>。<br>
-        2. 若手机开了代理/VPN，请先关掉或放行局域网流量。<br>
-        3. 局域网 HTTP 下浏览器会禁用网页麦克风，点 <strong>「60s 开口录音」</strong> 会自动切为 60s 倒计时，直接点手机键盘自带的 <strong>🎙️ 语音输入</strong> 即可开口作答。
-      </div>
     </div>
   </div>
 
-  <!-- Ollama / API 配置弹窗 -->
+  <!-- Settings & Backup Modal -->
   <div id="config-modal" class="modal-mask hidden">
     <div class="modal" style="max-width:480px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3>Ollama / OpenAI 兼容配置</h3>
-        <button class="btn" type="button" onclick="closeModals()">关闭</button>
-      </div>
+      <div class="modal-head"><h3>设置与数据备份</h3><button class="btn btn-sm" type="button" onclick="closeModals()">关闭</button></div>
       <p style="font-size:12px;color:var(--muted);">仅保存在本机 <code>private/provider_config.json</code>。使用订阅 CLI 无需填写 API Key。</p>
       <div class="field"><label>Base URL</label><input id="cfg-url" type="text"></div>
       <div class="field"><label>模型名</label><input id="cfg-model" type="text"></div>
       <div class="field"><label>API Key（Ollama 留空）</label><input id="cfg-key" type="password" placeholder="留空表示不修改"></div>
-      <button id="btn-save-cfg" class="btn btn-primary" type="button">保存配置</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btn-save-cfg" class="btn btn-primary" type="button" style="flex:1;height:38px;">保存配置</button>
+        <button id="btn-backup-ws" class="btn" type="button" style="height:38px;">下载当前库备份</button>
+      </div>
     </div>
   </div>
 
   <div id="toast" class="toast"></div>
 
 <script src="/mobile_offline.js"></script>
-<script>
-const LEVEL_LABELS = { 0: '未摸底', 1: '模糊印象', 2: '提示能顺', 3: '逻辑已通', 4: '可上场', 5: '抗压王牌' };
-const ZONE_BADGES = {
-  grounded: { text: '🟢 实绩验真', cls: 'mb-pine' },
-  stretch_plus_one: { text: '🟡 +1级补课', cls: 'mb-gold' },
-  defensibility_risk: { text: '🔴 穿帮雷区', cls: 'mb-brick' },
-  overreach: { text: '🔴 超纲', cls: 'mb-brick' },
-};
-const state = {
-  workspaces: [], workspaceId: '', workspace: null,
-  personas: [], personaId: 'architect',
-  providers: [], providerId: 'mock',
-  activeNodeId: '', renderedSandboxNodeId: '', sandboxPromptSeed: '',
-  showSubqDrawer: false, showRefDrawer: false, lang: 'zh',
-  exam: null, examTimer: null, examRemainSec: 1800, cheatMd: '', bragMd: '', lanInfo: null,
-  offlineMode: false, mobileTab: 'desk', treeFilter: 'all', forcedMobileView: false,
-  busy: false, recorder: null, recChunks: [], recTimer: null, recRemain: 60, recognition: null, timerOnly: false,
-};
-
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let toastTimer = null;
-function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2600); }
-function copyText(txt) {
-  if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(() => toast('已复制')).catch(() => fallbackCopy(txt));
-  else fallbackCopy(txt);
-}
-function fallbackCopy(txt) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('已复制'); } finally { document.body.removeChild(ta); } }
-window.copyText = copyText;
-
-async function api(path, opts = {}) {
-  const res = await fetch(path, { headers: { 'Content-Type': 'application/json' }, ...opts });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  return data;
-}
-
-function showBanner(kind, htmlContent) { const el = $('prov-banner'); el.className = `prov-banner ${kind}`; el.innerHTML = htmlContent; el.classList.remove('hidden'); }
-function renderProviderSelect() {
-  $('provider-select').innerHTML = state.providers.map(p => `<option value="${esc(p.id)}">${p.available ? '●' : '○'} ${esc(p.label)}${p.available ? '' : '（未装）'}</option>`).join('');
-  $('provider-select').value = state.providerId;
-}
-function updateProviderHint() {
-  const p = state.providers.find(x => x.id === state.providerId);
-  if (!p) return;
-  if (!p.available) {
-    const cmdHtml = p.install_cmd ? `<code>${esc(p.install_cmd)}</code> <button class="btn btn-sm" type="button" onclick="copyText(${esc(JSON.stringify(p.install_cmd))})">复制命令</button>` : '';
-    showBanner('', `<span><strong>${esc(p.label)}</strong> 尚未安装：${esc(p.hint)} ${cmdHtml}</span><span style="display:flex;gap:6px;"><button class="btn btn-sm" type="button" onclick="refreshProviders()">重检</button><button class="btn btn-sm btn-primary" type="button" onclick="switchToMock()">用离线演示</button></span>`);
-  } else $('prov-banner').classList.add('hidden');
-}
-window.switchToMock = () => { state.providerId = 'mock'; $('provider-select').value = 'mock'; $('prov-banner').classList.add('hidden'); toast('已切至离线演示引擎'); };
-window.refreshProviders = async () => { const r = await api('/api/providers'); state.providers = r.providers || []; renderProviderSelect(); updateProviderHint(); toast('已重新检测 CLI'); };
-
-function syncMobileShellClass() {
-  const params = new URLSearchParams(window.location.search);
-  const explicit = window.location.pathname.startsWith('/m') || params.get('view') === 'mobile';
-  state.forcedMobileView = explicit;
-  const active = explicit || window.innerWidth <= 860;
-  document.body.classList.toggle('mobile-shell', active);
-  document.body.setAttribute('data-mtab', state.mobileTab || 'desk');
-  $('mm-desktop-back').classList.toggle('hidden', !explicit || window.innerWidth <= 860);
-}
-
-function setMobileTab(tab) {
-  state.mobileTab = tab;
-  document.body.setAttribute('data-mtab', tab);
-  document.querySelectorAll('.m-tab-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-mtab') === tab));
-  if (tab === 'more') refreshMobileMoreStatus();
-}
-
-function refreshMobileMoreStatus() {
-  if (!window.SIMobile) return;
-  const q = SIMobile.getQueue();
-  const cfg = SIMobile.loadApiConfig();
-  const meta = SIMobile.getCacheMeta();
-  const hasKey = cfg.mode !== 'offline_only' && Boolean(cfg.apiKey);
-
-  const dot = $('m-conn-dot');
-  const mmDot = $('mm-conn-dot');
-  const pill = $('mm-conn-pill');
-  if (state.offlineMode) {
-    if (hasKey) {
-      if (dot) dot.className = 'm-conn-dot direct';
-      if (mmDot) mmDot.className = 'm-conn-dot direct';
-      pill.textContent = `离线直连 · ${cfg.mode}`;
-    } else {
-      if (dot) dot.className = 'm-conn-dot offline';
-      if (mmDot) mmDot.className = 'm-conn-dot offline';
-      pill.textContent = '纯离线口袋';
-    }
-  } else {
-    if (dot) dot.className = 'm-conn-dot';
-    if (mmDot) mmDot.className = 'm-conn-dot';
-    pill.textContent = 'Mac 已连接';
-  }
-
-  $('mm-q-count').textContent = String(q.length);
-  if ($('m-sync-cnt')) $('m-sync-cnt').textContent = String(q.length);
-  $('m-btn-sync').classList.toggle('hidden', q.length === 0 || state.offlineMode);
-  if ($('m-more-dot')) $('m-more-dot').classList.toggle('hidden', q.length === 0);
-  $('m-more-label').textContent = '我的';
-  $('mm-cache-meta').textContent = meta
-    ? `本地快照：${meta.lastWorkspaceTitle || meta.lastWorkspaceId} · ${meta.nodeCount} 关 / ${meta.questionCount} 题 · ${meta.lastCachedAt}`
-    : '尚未缓存本地快照（连一次 Mac 后自动缓存全量题库）';
-  $('mm-btn-sim-offline').textContent = SIMobile.getForceOffline() ? '退出模拟' : '模拟离线';
-  renderHttpsStatusCard();
-}
-
-function renderHttpsStatusCard() {
-  const box = $('mm-https-banner');
-  if (!box) return;
-  if (window.isSecureContext && window.location.protocol === 'https:') {
-    box.className = 'sb-card ok';
-    box.style.cssText = 'display:flex;flex-direction:column;gap:3px;font-size:12.5px;border-radius:14px;';
-    box.innerHTML = '<strong>HTTPS 安全上下文已激活</strong><span>离线启动与 60s 网页录音均已解锁。</span>';
-    box.classList.remove('hidden');
-  } else if (window.isSecureContext && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')) {
-    box.className = 'sb-card ok';
-    box.style.cssText = 'display:flex;flex-direction:column;gap:3px;font-size:12.5px;border-radius:14px;';
-    box.innerHTML = '<strong>本机安全上下文（localhost）</strong><span>手机端请通过 <code>/setup</code> 启用局域网 HTTPS。</span>';
-    box.classList.remove('hidden');
-  } else if (state.lanInfo && state.lanInfo.https_enabled) {
-    box.className = 'sb-card warn';
-    box.style.cssText = 'display:flex;flex-direction:column;gap:8px;font-size:12.5px;border-radius:14px;';
-    box.innerHTML = `<strong>当前为普通 HTTP，离线启动与网页录音受限</strong><span>20 秒信任一次本机根证书即可永久升级绿锁 HTTPS。</span><a href="/setup" class="btn btn-pine" style="height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:12.5px;font-weight:700;">升级本机 HTTPS</a>`;
-    box.classList.remove('hidden');
-  } else {
-    box.classList.add('hidden');
-  }
-}
-
-function fillMobileApiForm() {
-  if (!window.SIMobile) return;
-  const cfg = SIMobile.loadApiConfig();
-  $('mm-api-mode').value = cfg.mode || 'gemini';
-  $('mm-api-model').value = cfg.model || 'gemini-2.5-flash';
-  $('mm-api-base').value = cfg.baseUrl || 'https://api.deepseek.com/v1';
-  $('mm-api-key').value = cfg.apiKey || '';
-  $('mm-base-wrap').classList.toggle('hidden', cfg.mode !== 'openai_compat');
-}
-
-function mirrorSelectOptions() {
-  if ($('mm-ws-select')) {
-    $('mm-ws-select').innerHTML = $('ws-select').innerHTML;
-    $('mm-ws-select').value = state.workspaceId;
-  }
-  if ($('mm-persona-select')) {
-    $('mm-persona-select').innerHTML = $('persona-select').innerHTML;
-    $('mm-persona-select').value = state.personaId;
-  }
-}
-
-async function fetchWithTimeout(url, opts = {}, timeoutMs = 2500) {
-  const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...opts, signal: ctrl.signal });
-  } finally {
-    clearTimeout(t);
-  }
-}
-
-async function syncOfflineQueueToMac() {
-  if (!window.SIMobile) return;
-  const q = SIMobile.getQueue();
-  if (!q.length) { toast('没有待同步的离线战绩'); return; }
-  if (state.offlineMode) { toast('当前离线，回到家连上 Mac 后再点同步'); return; }
-  if (state.workspaceId === 'demo') { toast('开源示例库 demo 只读，请先切换到个人实战库再同步'); return; }
-  try {
-    toast(`正在同步 ${q.length} 条离线记录回 Mac...`);
-    const res = await api('/api/sync/merge', {
-      method: 'POST',
-      body: JSON.stringify({ workspace_id: state.workspaceId, ops: q, provider_id: state.providerId }),
-    });
-    if (!res.ok) {
-      toast(res.warning || '同步被拒绝');
-      return;
-    }
-    const doneIds = [...(res.applied_ids || []), ...(res.skipped_ids || [])];
-    SIMobile.removeOpsByIds(doneIds);
-    if (res.workspace) {
-      state.workspace = res.workspace;
-      SIMobile.saveWorkspaceCache(res.workspace, state.workspaces);
-    }
-    await loadWorkspace(state.workspaceId);
-    refreshMobileMoreStatus();
-    $('prov-banner').classList.add('hidden');
-    toast(`✅ 已同步 ${res.applied_ids.length} 条（跳过重复 ${res.skipped_ids.length} 条）`);
-  } catch (err) {
-    toast(`同步失败：${err.message}`);
-  }
-}
-window.syncOfflineQueueToMac = syncOfflineQueueToMac;
-
-function enterOfflineMode(reason = '') {
-  state.offlineMode = true;
-  const cachedWs = window.SIMobile ? SIMobile.loadWorkspaceCache(state.workspaceId) : null;
-  const cachedList = window.SIMobile ? SIMobile.loadWorkspaceListCache() : [];
-  if (!cachedWs) {
-    showBanner('err', `<span>未连上 Mac 且本地暂无缓存快照。请先在同一 Wi-Fi 打开一次本页缓存题库。</span>`);
-    refreshMobileMoreStatus();
-    return false;
-  }
-  state.workspaces = cachedList.length ? cachedList : [{ id: cachedWs.workspace_id, label: `${cachedWs.title || cachedWs.workspace_id}（离线缓存）`, is_private: true }];
-  state.workspaceId = cachedWs.workspace_id;
-  state.workspace = cachedWs;
-  state.personas = state.personas.length ? state.personas : [
-    { id: 'architect', label: '架构总监' },
-    { id: 'skeptic', label: '硬核挑刺官' },
-    { id: 'staff_en', label: '外企 Staff' },
-  ];
-  $('ws-select').innerHTML = state.workspaces.map(w => `<option value="${esc(w.id)}">${esc(w.label)}</option>`).join('');
-  $('ws-select').value = state.workspaceId;
-  $('persona-select').innerHTML = state.personas.map(p => `<option value="${esc(p.id)}">透镜：${esc(p.label)}</option>`).join('');
-  $('persona-select').value = state.personaId;
-  if (!state.activeNodeId || !cachedWs.nodes.find(n => n.id === state.activeNodeId)) {
-    state.activeNodeId = cachedWs.nodes[0]?.id || '';
-  }
-  mirrorSelectOptions();
-  renderAll({ forceSandbox: true });
-  refreshMobileMoreStatus();
-  const cfg = SIMobile.loadApiConfig();
-  const apiTip = (cfg.mode !== 'offline_only' && cfg.apiKey) ? `已就绪直连 ${esc(cfg.mode)}` : '纯离线刷题态（可到「离线/更多」填 Gemini Key）';
-  showBanner('', `<span>${reason ? esc(reason) + ' · ' : ''}🟠 离线口袋已启动：${apiTip}</span><button class="btn btn-sm" type="button" onclick="window.location.reload()">重连 Mac</button>`);
-  return true;
-}
-
-async function boot() {
-  syncMobileShellClass();
-  fillMobileApiForm();
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  }
-
-  if (window.SIMobile && SIMobile.getForceOffline()) {
-    enterOfflineMode('模拟离线模式');
-    return;
-  }
-
-  let onlineOk = false;
-  try {
-    const ping = await fetchWithTimeout('/api/health', {}, 2500);
-    onlineOk = ping.ok;
-  } catch (_) {
-    onlineOk = false;
-  }
-
-  if (!onlineOk) {
-    enterOfflineMode('Mac 离线或不在同一网络');
-    return;
-  }
-
-  state.offlineMode = false;
-  const [wsRes, provRes, perRes] = await Promise.all([api('/api/workspaces'), api('/api/providers'), api('/api/personas')]);
-  state.workspaces = wsRes.workspaces || [];
-  state.providers = provRes.providers || [];
-  state.providerId = provRes.default_provider || 'mock';
-  state.personas = perRes.personas || [];
-
-  $('ws-select').innerHTML = state.workspaces.map(w => `<option value="${esc(w.id)}">${esc(w.label)}</option>`).join('');
-  state.workspaceId = state.workspaces[0]?.id || 'demo';
-  $('ws-select').value = state.workspaceId;
-
-  $('persona-select').innerHTML = state.personas.map(p => `<option value="${esc(p.id)}">透镜：${esc(p.label)}</option>`).join('');
-  $('persona-select').value = state.personaId;
-
-  renderProviderSelect(); updateProviderHint();
-  $('cfg-url').value = provRes.openai_compat?.base_url || 'http://127.0.0.1:11434/v1';
-  $('cfg-model').value = provRes.openai_compat?.model || 'qwen2.5:14b';
-  try { state.lanInfo = await api('/api/lan_info'); } catch (_) { state.lanInfo = null; }
-  await loadWorkspace(state.workspaceId);
-  mirrorSelectOptions();
-  refreshMobileMoreStatus();
-
-  if (window.SIMobile) {
-    const pending = SIMobile.getQueue();
-    if (pending.length) {
-      showBanner('ok', `<span>🔄 检测到 <strong>${pending.length}</strong> 条手机离线战绩，回到 Mac 可一键合并：</span><button class="btn btn-sm btn-pine" type="button" onclick="syncOfflineQueueToMac()">立即同步到 Mac</button>`);
-    } else if (!window.isSecureContext && state.lanInfo?.https_enabled && document.body.classList.contains('mobile-shell')) {
-      showBanner('', `<span>🔒 当前是 HTTP，离线启动与网页录音被禁用</span><a class="btn btn-sm btn-pine" href="/setup" style="text-decoration:none;">20 秒升级 HTTPS</a>`);
-    }
-  }
-}
-
-async function loadWorkspace(id) {
-  if (state.offlineMode && window.SIMobile) {
-    const cached = SIMobile.loadWorkspaceCache(id);
-    if (!cached) { toast('该工作区暂无离线缓存'); return; }
-    state.workspaceId = cached.workspace_id; state.workspace = cached; state.renderedSandboxNodeId = '';
-    if (!state.activeNodeId || !cached.nodes.find(n => n.id === state.activeNodeId)) state.activeNodeId = cached.nodes[0]?.id || '';
-    mirrorSelectOptions();
-    renderAll();
-    refreshMobileMoreStatus();
-    return;
-  }
-  const data = await api(`/api/workspace?id=${encodeURIComponent(id)}`);
-  state.workspaceId = data.workspace_id; state.workspace = data; state.renderedSandboxNodeId = '';
-  if (window.SIMobile) SIMobile.saveWorkspaceCache(data, state.workspaces);
-  if (!state.activeNodeId || !data.nodes.find(n => n.id === state.activeNodeId)) state.activeNodeId = data.nodes[0]?.id || '';
-  mirrorSelectOptions();
-  renderAll();
-  refreshMobileMoreStatus();
-}
-
-const activeNode = () => state.workspace?.nodes?.find(n => n.id === state.activeNodeId) || null;
-
-function renderAll({ forceSandbox = false } = {}) {
-  renderTree(); renderDesk();
-  const n = activeNode();
-  if (forceSandbox || (n && state.renderedSandboxNodeId !== n.id)) {
-    renderSandbox();
-    state.renderedSandboxNodeId = n ? n.id : '';
-  }
-  renderBackfillPane();
-  renderDiffAndSpots();
-  const nodes = state.workspace?.nodes || [];
-  let coreTotal = 0, coreDone = 0, branchTotal = 0;
-  for (const x of nodes) {
-    const sqs = x.sub_questions || [];
-    if (!sqs.length) { coreTotal += 1; if ((x.level || 0) >= 3) coreDone += 1; continue; }
-    for (const q of sqs) {
-      if (q.is_core) { coreTotal += 1; if (q.practiced) coreDone += 1; }
-      else branchTotal += 1;
-    }
-  }
-  const readyNodes = nodes.filter(x => (x.level || 0) >= 4).length;
-  $('summary-pill').textContent = `🎯 母题 ${coreDone}/${coreTotal} · Lv.4+ ${readyNodes}/${nodes.length}`;
-  $('tree-count').textContent = `${nodes.length}关 · ${coreTotal}母题 (+${branchTotal})`;
-  if ($('m-active-node-id')) $('m-active-node-id').textContent = n ? n.id : '--';
-  if ($('m-active-title')) $('m-active-title').textContent = n ? n.title : '超级面试官';
-  if ($('m-hero-stat')) $('m-hero-stat').textContent = `${coreDone} / ${coreTotal}`;
-  if ($('m-hero-bar')) $('m-hero-bar').style.width = `${coreTotal ? Math.round((coreDone / coreTotal) * 100) : 0}%`;
-  if ($('m-hero-sub')) $('m-hero-sub').textContent = `Lv.4+ 已就绪 ${readyNodes} / ${nodes.length} 关`;
-}
-
-function renderTree() {
-  const nodes = state.workspace?.nodes || [];
-  const groups = [['B', 'Track B · 后端与交易'], ['A', 'Track A · AI / 视觉'], ['REPO', 'REPO · 源码/排障'], ['JD', 'JD / 题库突击']];
-  const today = new Date().toISOString().slice(0, 10);
-  let html = '';
-  for (const [code, label] of groups) {
-    let list = nodes.filter(n => n.track === code).sort((a, b) => (b.pinned_review ? 1 : 0) - (a.pinned_review ? 1 : 0));
-    if (state.treeFilter === 'untested') list = list.filter(n => (n.level || 0) === 0);
-    else if (state.treeFilter === 'due') list = list.filter(n => n.pinned_review || (n.next_review_at && n.next_review_at <= today));
-    if (!list.length) continue;
-    html += `<div class="track-label">${esc(label)}</div>`;
-    for (const n of list) {
-      const lvl = n.level || 0;
-      const due = n.pinned_review || (n.next_review_at && n.next_review_at <= today);
-      const z = ZONE_BADGES[n.tier_zone] || ZONE_BADGES.grounded;
-      const sqs = n.sub_questions || [];
-      const coreSqs = sqs.filter(q => q.is_core);
-      const coreDone = coreSqs.filter(q => q.practiced).length;
-      const sqTag = coreSqs.length ? `<span class="mono" style="font-size:10px;color:var(--muted);margin-left:auto;">母题 ${coreDone}/${coreSqs.length}</span>` : (sqs.length ? `<span class="mono" style="font-size:10px;color:var(--muted);margin-left:auto;">${sqs.filter(q => q.practiced).length}/${sqs.length}题</span>` : '');
-      const badge = n.pinned_review ? '<span class="mini-badge mb-brick">🔥 回马枪</span>' : (lvl >= 4 ? '<span class="mini-badge mb-pine">✓ 可上场</span>' : (due ? '<span class="mini-badge mb-brick">回马枪</span>' : `<span class="mini-badge ${z.cls}">${n.tier_zone === 'stretch_plus_one' ? '+1级' : (n.tier_zone === 'defensibility_risk' ? '雷区' : 'Lv.' + lvl)}</span>`));
-      const segs = Array.from({ length: 5 }, (_, i) => `<span class="seg ${i < lvl ? (lvl >= 4 ? 'on pine' : 'on') : ''}"></span>`).join('');
-      html += `<button class="node-item ${n.id === state.activeNodeId ? 'active' : ''} ${lvl >= 4 ? 'ready' : ''}" type="button" data-node="${esc(n.id)}"><div class="node-row"><span class="node-id">${esc(n.id)}</span>${sqTag}${badge}</div><div class="node-title">${esc(n.title)}</div><div class="meter">${segs}</div></button>`;
-    }
-  }
-  $('tree-body').innerHTML = html || '<div class="panel-sub" style="padding:12px;">当前筛选下暂无战区。</div>';
-  $('tree-body').querySelectorAll('[data-node]').forEach(btn => btn.addEventListener('click', () => {
-    state.activeNodeId = btn.getAttribute('data-node');
-    state.showSubqDrawer = false;
-    state.showRefDrawer = false;
-    renderAll();
-    if (document.body.classList.contains('mobile-shell')) {
-      setMobileTab('desk');
-    } else if (window.innerWidth <= 1140) {
-      document.querySelector('.desk')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }));
-}
-
-function renderDesk() {
-  if (state.exam) { renderExamDesk(); return; }
-  $('exam-timer-pill').classList.add('hidden');
-  $('btn-exam-finish').classList.add('hidden');
-  $('btn-exam-exit').classList.add('hidden');
-  $('zone-pill').classList.remove('hidden');
-  $('stuck-pill').classList.remove('hidden');
-  const n = activeNode();
-  if (!n) { $('active-title').textContent = '暂无可用关卡'; return; }
-  const lvl = n.level || 0;
-  const z = ZONE_BADGES[n.tier_zone] || ZONE_BADGES.grounded;
-  $('active-title').textContent = `[${n.id}] ${n.title}`;
-  $('active-meta').textContent = `Lv.${lvl}/5（${LEVEL_LABELS[lvl] || ''}）${n.next_review_at ? ' · 下次回马枪 ' + n.next_review_at : ''}`;
-  $('zone-pill').textContent = z.text; $('zone-pill').className = `mini-badge ${z.cls}`;
-  $('stuck-pill').textContent = `连卡 ${n.stuck_turns || 0}/3`;
-  $('stuck-pill').className = `mini-badge ${(n.stuck_turns || 0) >= 2 ? 'mb-brick' : 'mb-muted'}`;
-
-  const r = n.rubric || {};
-  $('rubric-bar').innerHTML = [['principle_ok', '核心原理'], ['evidence_ok', '源码/数据证据'], ['fallback_ok', '并发/兜底'], ['honesty_ok', '边界/自洽']]
-    .map(([k, lbl]) => { const ok = Boolean(r[k]); return `<span class="lamp ${k === 'honesty_ok' ? (ok ? 'on' : 'warn') : (ok ? 'on' : '')}"><span class="lamp-dot"></span>${esc(lbl)}</span>`; }).join('');
-
-  const ladder = n.escalation_ladder || [];
-  const stepText = ladder.length ? `阶梯 L${Math.min(ladder.length, (n.ladder_step || 0) + 1)}/${ladder.length}` : '自由追问';
-  $('anchors-row').innerHTML = (n.anchors || []).map(a => `<span class="chip">${esc(a)}</span>`).join('') + `<span class="ladder-pill">${esc(stepText)}</span>`;
-
-  renderSubqBar(n);
-
-  const hist = n.history || [];
-  let feed = `<div class="bubble interviewer"><div class="bubble-meta"><span>🎙️ 超级面试官 · 破冰第 1 问</span><span>${esc(n.evidence_contract || '单题追问')}</span></div><div class="bubble-body">${esc(n.opening_question)}</div></div>`;
-  for (const m of hist) {
-    if (m.role === 'user') {
-      feed += `<div class="bubble user"><div class="bubble-meta"><span>${m.is_oral_final ? '🏆 脱稿串讲' : '我'}</span></div><div class="bubble-body">${esc(m.text)}</div></div>`;
-    } else {
-      const revealHtml = m.reveal_explanation ? `<div class="reveal-box"><strong>💡 点透 / 补课骨架：</strong>\n${esc(m.reveal_explanation)}</div>` : '';
-      const alertHtml = m.honesty_warning ? `<div class="honesty-alert">🔴 边界提醒：${esc(m.honesty_warning)}</div>` : '';
-      const buzzHtml = (m.buzzword_traps || []).map(b => `<span class="buzz-tag">拦截黑话:${esc(b)}</span>`).join(' ');
-      const mainText = [m.ack, m.next_question].filter(Boolean).join('\n\n') || m.text;
-      feed += `<div class="bubble interviewer"><div class="bubble-meta"><span>超级面试官 ${buzzHtml}</span><span class="mono">${m.score != null ? m.score + '分' : ''}</span></div><div class="bubble-body">${esc(mainText)}</div>${revealHtml}${alertHtml}</div>`;
-    }
-  }
-  if (state.busy) feed += `<div class="loading-tip">正在用 ${esc(state.providerId)} + [${esc(state.personaId)}] 透镜判卷并 3 选 1 筛选最狠追问...</div>`;
-  $('chat-feed').innerHTML = feed;
-  $('chat-feed').scrollTop = $('chat-feed').scrollHeight;
-}
-
-function getActiveSq(n) {
-  const sqs = n?.sub_questions || [];
-  if (!sqs.length) return null;
-  return sqs.find(q => q.qid === n.active_qid) || sqs[0];
-}
-
-function renderSubqBar(n) {
-  const bar = $('subq-bar');
-  const sqs = n.sub_questions || [];
-  if (!sqs.length && !n.doc_path && !n.topic_overview && !n.my_topic_reflection) {
-    bar.classList.add('hidden'); bar.innerHTML = ''; return;
-  }
-  bar.classList.remove('hidden');
-  const sq = getActiveSq(n);
-  const coreSqs = sqs.filter(q => q.is_core);
-  const branchSqs = sqs.filter(q => !q.is_core);
-  const coreDone = coreSqs.filter(q => q.practiced).length;
-  const isUnlocked = Boolean(!sq || sq.unlocked || sq.practiced);
-
-  // Navigate among core mother questions by default; if viewing a branch question, navigate full list
-  const navPool = (sq && sq.is_core && coreSqs.length) ? coreSqs : sqs;
-  const navIdx = sq ? navPool.indexOf(sq) : -1;
-  const prevQ = navIdx > 0 ? navPool[navIdx - 1].qid : '';
-  const nextQ = navIdx >= 0 && navIdx < navPool.length - 1 ? navPool[navIdx + 1].qid : '';
-  const tierPill = sq ? (sq.is_core ? '<span class="mini-badge mb-pine">🎯 母题</span>' : '<span class="mini-badge mb-muted">🌿 追问</span>') : '';
-
-  const renderSqBtn = (q, i, isBranch = false) => {
-    const mark = q.practiced ? `<span class="mini-badge mb-pine">✓ ${q.best_score != null ? q.best_score + '分' : '已练'}</span>` : (q.unlocked ? '<span class="mini-badge mb-gold">已解锁</span>' : `<span class="mini-badge mb-muted">${isBranch ? '备用' : '待打'}</span>`);
-    return `<button class="sq-item ${sq && q.qid === sq.qid ? 'active' : ''} ${q.practiced ? 'practiced' : ''}" type="button" data-sq="${esc(q.qid)}"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${isBranch ? '· ' : ''}${i + 1}. ${esc(q.title)}</span>${mark}</button>`;
-  };
-
-  let drawerHtml = '';
-  if (state.showSubqDrawer && sqs.length) {
-    const coreHtml = coreSqs.length
-      ? `<div style="font-size:11px;font-weight:900;color:var(--pine);padding:2px 2px;">🎯 本关必考母题（主战场 · 打穿这 ${coreSqs.length} 题即可过关）</div>` + coreSqs.map((q, i) => renderSqBtn(q, i, false)).join('')
-      : sqs.map((q, i) => renderSqBtn(q, i, false)).join('');
-    const branchHtml = (coreSqs.length && branchSqs.length)
-      ? `<details class="branch-group" ${sq && !sq.is_core ? 'open' : ''}><summary>🌿 延伸追问弹药库（${branchSqs.length} 题 · AI 追问弹药 / 查漏备用）</summary><div style="display:flex;flex-direction:column;gap:4px;margin-top:4px;">${branchSqs.map((q, i) => renderSqBtn(q, i, true)).join('')}</div></details>`
-      : '';
-    drawerHtml = `<div class="subq-drawer">${coreHtml}${branchHtml}</div>`;
-  }
-
-  let refHtml = '';
-  if (state.showRefDrawer) {
-    const topicNote = n.my_topic_reflection ? `<details class="ref-topic-note"><summary style="cursor:pointer;font-weight:800;">💡 展开我在 ChatGPT 对话中的原始提问背景</summary><div style="margin-top:4px;">${esc(n.my_topic_reflection)}</div></details>` : '';
-    const refNoteBlock = `<div class="ref-sec-title"><span>💭 我对本题的思考 / 踩坑笔记</span><div style="display:flex;gap:5px;">${sq ? `<button class="btn btn-sm" type="button" id="btn-reset-sq">🔄 清空对话重练本题</button>` : ''}<button class="btn btn-sm btn-primary" type="button" id="btn-save-ref">💾 保存思考</button></div></div>
-      <textarea id="my-ref-input" class="ref-input" placeholder="记下你的理解、疑问或和参考答案的不同看法...">${esc(sq?.my_reflection || '')}</textarea>`;
-    if (!isUnlocked) {
-      refHtml = `<div class="ref-drawer">
-        <div class="lock-card"><strong>🔒 诊断盲测中（先开嘴，后锻造）</strong><br>① <strong>一击免修</strong>：先用大白话开第一枪，讲清「原理 + 代码/指标证据 + 异常兜底」（≥82分四灯全亮），本关直接 <strong>⚡ 免修直通 Lv.4</strong>！<br>② <strong>手术刀锻造</strong>：若有漏洞，系统会实时核对真实源码片段，基于你的原话锻造属于你的 30 秒人话版。真卡死可点下方 <strong>「💡 点透」</strong> 解锁。</div>
-        ${refNoteBlock}
-        ${topicNote}
-      </div>`;
-    } else {
-      const flawHtml = sq?.last_flaw_diagnosis
-        ? `<div class="flaw-card"><strong>🩸 刚才原话的破绽诊断：</strong>${esc(sq.last_flaw_diagnosis)}</div>`
-        : '';
-      const forged = Boolean(sq?.forged_from_my_words);
-      const oralBody = esc(sq?.forged_from_my_words || sq?.oral_script || '（提交一轮大白话回答后，系统将基于你的原话实时锻造 30 秒人话版）');
-      const oralTitle = forged ? '🗣️ 基于你原话锻造的 30秒上场人话版' : '🗣️ 30秒上场人话版（去 AI 腔 · 直接开口）';
-      const oralBadge = forged ? '<span class="mini-badge mb-pine">手术刀改写</span>' : '<span class="mini-badge mb-gold">口语标杆</span>';
-      const codeItems = sq?.live_code_evidence || [];
-      const codeHtml = codeItems.length
-        ? `<div class="stack" style="gap:6px;"><div class="ref-sec-title"><span>🔬 实时核对的本地真实源码片段（只读脱敏）</span><span class="mono" style="font-size:10px;color:var(--muted);">${codeItems.length} 段</span></div>${codeItems.map(c => `<div class="code-ev-box"><div class="code-ev-head">${esc(c.file)}:${c.start_line}-${c.end_line}</div><pre class="code-ev-pre">${esc(c.snippet)}</pre></div>`).join('')}</div>`
-        : '';
-      const ansDetailHtml = sq?.reference_answer
-        ? `<details style="font-size:11.5px;"><summary style="cursor:pointer;font-weight:800;color:var(--navy);">🤖 历史复盘详稿 &amp; 源码依据 <span class="mono" style="font-weight:400;font-size:10.5px;color:var(--muted);">${esc((sq?.source_anchors || []).slice(0, 3).join(' · '))}</span></summary><div class="ref-ans" style="margin-top:5px;">${esc(sq.reference_answer)}</div></details>`
-        : '';
-      const overviewHtml = n.topic_overview ? `<details style="font-size:11.5px;color:var(--ink-2);"><summary style="cursor:pointer;font-weight:800;color:var(--navy);">📌 展开战区对撞依据 / 总纲</summary><div class="ref-ans" style="margin-top:5px;background:var(--bg-soft);border-color:var(--line);">${esc(n.topic_overview)}</div></details>` : '';
-      refHtml = `<div class="ref-drawer">
-        ${flawHtml}
-        <div class="ref-sec-title"><span>${oralTitle}</span>${oralBadge}</div>
-        <div class="oral-card">${oralBody}</div>
-        ${codeHtml}
-        ${ansDetailHtml}
-        ${refNoteBlock}
-        ${topicNote}
-        ${overviewHtml}
-      </div>`;
-    }
-  }
-
-  const toggleLabel = coreSqs.length
-    ? `📂 母题 ${coreDone}/${coreSqs.length}${branchSqs.length ? ` (+${branchSqs.length}追问)` : ''}`
-    : `📂 全部 ${sqs.length} 题`;
-  const refBtnLabel = isUnlocked ? '🔓 破绽&人话锻造卡' : '🔒 盲测中(答1轮锻造)';
-
-  bar.innerHTML = `<div class="subq-head">
-    <div class="subq-label" title="${esc(sq ? sq.title : n.title)}">${tierPill} ${sq ? `${navIdx + 1}/${navPool.length}：${esc(sq.title)}` : '本关资料'}</div>
-    <div class="subq-actions">
-      ${navPool.length > 1 ? `<button class="btn btn-sm" type="button" id="sq-prev" ${prevQ ? '' : 'disabled'}>◀</button><button class="btn btn-sm" type="button" id="sq-next" ${nextQ ? '' : 'disabled'}>▶</button>` : ''}
-      ${sqs.length ? `<button class="btn btn-sm ${state.showSubqDrawer ? 'btn-primary' : ''}" type="button" id="sq-toggle">${toggleLabel}</button>` : ''}
-      <button class="btn btn-sm ${state.showRefDrawer ? 'btn-gold' : ''}" type="button" id="ref-toggle">${refBtnLabel}</button>
-      ${n.doc_path ? `<button class="btn btn-sm" type="button" id="btn-open-manual">📄 原版手册</button>` : ''}
-    </div>
-  </div>${drawerHtml}${refHtml}`;
-
-  if ($('sq-prev')) $('sq-prev').addEventListener('click', () => selectSubQ(prevQ));
-  if ($('sq-next')) $('sq-next').addEventListener('click', () => selectSubQ(nextQ));
-  if ($('sq-toggle')) $('sq-toggle').addEventListener('click', () => { state.showSubqDrawer = !state.showSubqDrawer; renderSubqBar(activeNode()); });
-  if ($('ref-toggle')) $('ref-toggle').addEventListener('click', () => { state.showRefDrawer = !state.showRefDrawer; renderSubqBar(activeNode()); });
-  if ($('btn-open-manual')) $('btn-open-manual').addEventListener('click', () => {
-    if (sq && !sq.unlocked && !sq.practiced && !window.confirm('当前母题尚未闭卷开口作答，提前看原版手册容易产生“看懂=会说”的幻觉。确定现在打开吗？')) return;
-    openManualModal(n.id);
-  });
-  if ($('btn-save-ref')) $('btn-save-ref').addEventListener('click', saveCurrentReflection);
-  if ($('btn-reset-sq') && sq) $('btn-reset-sq').addEventListener('click', () => selectSubQ(sq.qid, true));
-  bar.querySelectorAll('[data-sq]').forEach(btn => btn.addEventListener('click', () => selectSubQ(btn.getAttribute('data-sq'))));
-}
-
-async function selectSubQ(qid, resetChat = false) {
-  const n = activeNode(); if (!n || !qid) return;
-  if (state.offlineMode) {
-    const sq = (n.sub_questions || []).find(q => q.qid === qid);
-    if (!sq) return;
-    n.active_qid = qid;
-    n.opening_question = sq.question || sq.title || '';
-    if (resetChat) n.history = [];
-    state.showSubqDrawer = false;
-    if (window.SIMobile) SIMobile.saveWorkspaceCache(state.workspace, null);
-    renderAll();
-    toast(`已切到：${sq.title.slice(0, 20)}`);
-    return;
-  }
-  try {
-    const res = await api('/api/node/select_question', {
-      method: 'POST',
-      body: JSON.stringify({ workspace_id: state.workspaceId, node_id: n.id, qid, reset_chat: resetChat }),
-    });
-    const idx = state.workspace.nodes.findIndex(x => x.id === n.id);
-    if (idx >= 0) state.workspace.nodes[idx] = res.node;
-    if (window.SIMobile) SIMobile.saveWorkspaceCache(state.workspace, null);
-    state.showSubqDrawer = false;
-    renderAll();
-    const sq = getActiveSq(res.node);
-    toast(resetChat ? `已清空对话，重练「${sq?.title?.slice(0, 18)}」` : `已切到：${sq?.title?.slice(0, 22)}`);
-  } catch (err) { toast(`切题失败：${err.message}`); }
-}
-
-async function saveCurrentReflection() {
-  const n = activeNode(); if (!n) return;
-  const sq = getActiveSq(n);
-  const txt = $('my-ref-input') ? $('my-ref-input').value : '';
-  if (state.offlineMode && window.SIMobile) {
-    if (sq) sq.my_reflection = txt;
-    SIMobile.saveWorkspaceCache(state.workspace, null);
-    SIMobile.enqueueOp({ type: 'reflection', workspace_id: state.workspaceId, node_id: n.id, qid: sq?.qid || '', my_reflection: txt });
-    refreshMobileMoreStatus();
-    toast('已离线暂存笔记（连 Mac 后一键同步）');
-    return;
-  }
-  try {
-    const res = await api('/api/node/reflection', {
-      method: 'POST',
-      body: JSON.stringify({ workspace_id: state.workspaceId, node_id: n.id, qid: sq?.qid || '', my_reflection: txt }),
-    });
-    const idx = state.workspace.nodes.findIndex(x => x.id === n.id);
-    if (idx >= 0) state.workspace.nodes[idx] = res.node;
-    if (window.SIMobile) SIMobile.saveWorkspaceCache(state.workspace, null);
-    toast('已保存本题思考笔记');
-  } catch (err) { toast(`保存失败：${err.message}`); }
-}
-
-async function openManualModal(nodeId) {
-  try {
-    const res = await api(`/api/node/manual?workspace_id=${encodeURIComponent(state.workspaceId)}&node_id=${encodeURIComponent(nodeId)}`);
-    $('manual-title').textContent = `📄 ${res.title}`;
-    $('manual-meta').textContent = `来源文件：${res.doc_path}（已自动脱敏）`;
-    $('manual-content').textContent = res.content || '';
-    $('manual-modal').classList.remove('hidden');
-  } catch (err) { toast(`读取手册失败：${err.message}`); }
-}
-
-function renderBackfillPane() {
-  const n = activeNode();
-  const pane = $('backfill-pane');
-  if (!n) { pane.innerHTML = ''; return; }
-  const bp = n.backfill_pack || {};
-  const ladder = n.escalation_ladder || [];
-  const z = ZONE_BADGES[n.tier_zone] || ZONE_BADGES.grounded;
-  const metrics = (bp.metrics || []).map(m => `<li>${esc(m)}</li>`).join('') || '<li>核心耗时/错误率基线</li>';
-  const ladderHtml = ladder.length
-    ? ladder.map((s, i) => `<div class="sb-card ${i === (n.ladder_step || 0) ? 'warn' : ''}"><strong>${esc(s.tier)}</strong>：${esc(s.question)}</div>`).join('')
-    : '<div class="panel-sub">暂无预编译阶梯</div>';
-
-  pane.innerHTML = `
-    <div class="sb-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;"><span class="sb-title">+1 级包装口径与补课施工图</span><span class="mini-badge ${z.cls}">${z.text}</span></div>
-      <div class="sb-card ok"><strong>推荐陈述口径：</strong>${esc(bp.framing || '实事求是讲透真实代码与不变量。')}</div>
-      <div class="sb-card"><strong>必考监控指标与工业合理值：</strong><ul class="ba-list" style="margin-top:4px;">${metrics}</ul></div>
-      <div class="sb-card"><strong>踩坑剧本：</strong>${esc(bp.incident_script || '准备 1 次真实排障与根因定位复盘。')}</div>
-      <div class="sb-card"><strong>灰度与回滚预案：</strong>${esc(bp.rollback_plan || '特征开关灰度，越线 2 分钟一键回退。')}</div>
-      <button class="quiz-btn" id="bp-teach-btn" type="button">🎓 让面试官带我补课并测谎这 30%</button>
-    </div>
-    <div class="sb-box">
-      <div class="sb-title">Q2 · 4 阶递进追问树（L1 → L4）</div>
-      ${ladderHtml}
-    </div>`;
-  $('bp-teach-btn').addEventListener('click', () => submitTurn({ teachBackfill: true }));
-}
-
-function bindEvents(ids, fn) { ids.forEach(id => { const el = $(id); if (!el) return; el.addEventListener('input', fn); el.addEventListener('change', fn); }); }
-function quizWithScenario(txt) {
-  $('answer-input').value = txt;
-  if (document.body.classList.contains('mobile-shell')) setMobileTab('desk');
-  $('answer-input').focus();
-  toast('已填入当前沙盘场景，可修改或直接发送过招');
-}
-
-/* ==== Interactive Sandboxes (calc + fault_lab) ==== */
-function renderSandbox() {
-  const n = activeNode(); const pane = $('sandbox-pane');
-  if (!n) { pane.innerHTML = ''; return; }
-  const spec = n.sandbox_spec || {};
-  const kind = spec.kind || n.sandbox_type || 'fault_lab';
-  if (kind === 'calc') {
-    const mode = spec.calc_mode || 'split_penny';
-    if (mode === 'split_penny') return renderCalcSplitPenny(pane, spec);
-    if (mode === 'perf_etl') return renderCalcPerfEtl(pane, spec);
-    if (mode === 'gpu_precision') return renderCalcGpuPrecision(pane, spec);
-    if (mode === 'pipeline_speed') return renderCalcPipelineSpeed(pane, spec);
-    if (mode === 'funnel_vote') return renderCalcFunnelVote(pane, spec);
-    if (mode === 'label_audit') return renderCalcLabelAudit(pane, spec);
-  }
-  renderFaultLab(pane, spec, n);
-}
-
-function renderCalcSplitPenny(pane, spec) {
-  pane.innerHTML = `<div class="sb-box"><div class="sb-title">${esc(spec.title || '拆单与分摊尾差守恒沙盘')}</div>
-    <div class="sb-ctrl"><label>A店满减券</label><input id="sp-coupon" type="range" min="1" max="40" value="10"><span id="sp-coupon-v" class="mono" style="font-weight:800;color:var(--brick);">-¥10</span></div>
-    <div class="sb-ctrl"><label>A店件数</label><input id="sp-qty" type="range" min="2" max="5" value="3"><span id="sp-qty-v" class="mono" style="font-weight:800;">3 件</span></div>
-    <div class="sb-card ok"><div style="font-weight:800;">① Trade 总交易单</div><div class="sb-kv mono" id="sp-trade"></div></div>
-    <div class="sb-grid-2"><div class="sb-card"><div id="sp-oa-lbl">② Order-A</div><div class="sb-kv mono" id="sp-oa"></div></div><div class="sb-card"><div>② Order-B</div><div class="sb-kv mono">¥80.00</div></div></div>
-    <div id="sp-items" class="sb-grid-3"></div><div class="sb-eq mono" id="sp-eq"></div>
-    <button class="quiz-btn" id="sp-quiz" type="button">🎯 拿当前尾差场景考我 1 题</button></div>`;
-  const run = () => {
-    const yuan = Number($('sp-coupon').value), qty = Number($('sp-qty').value);
-    const cut = yuan * 100, itemOrig = 10000, orderAOrig = qty * itemOrig, each = Math.round(cut / qty);
-    const cuts = Array.from({ length: qty }, (_, i) => i < qty - 1 ? each : cut - each * (qty - 1));
-    const f = v => (v / 100).toFixed(2);
-    $('sp-coupon-v').textContent = `-¥${yuan}`; $('sp-qty-v').textContent = `${qty} 件`;
-    $('sp-trade').textContent = `¥${f(orderAOrig + 8000 - cut)}`;
-    $('sp-oa-lbl').textContent = `② Order-A (${qty}×¥100)`; $('sp-oa').textContent = `¥${f(orderAOrig - cut)}`;
-    $('sp-items').innerHTML = cuts.map((c, i) => {
-      const last = i === qty - 1, diff = c - each;
-      return `<div class="sb-card ${last && diff !== 0 ? 'warn' : (last ? 'ok' : '')}"><div>${last ? (diff !== 0 ? `末项 (${diff > 0 ? '+' : ''}${diff}分)` : '末项整除') : `Item #${i + 1}`}</div><div class="mono">-¥${f(c)}</div><strong class="mono">退 ¥${f(itemOrig - c)}</strong></div>`;
-    }).join('');
-    const sumPay = cuts.reduce((a, c) => a + (itemOrig - c), 0), d = cuts[qty - 1] - each;
-    $('sp-eq').textContent = `✓ 明细合计 ¥${f(sumPay)} == Order-A · ${d === 0 ? '恰好整除' : `末项兜底 ${d > 0 ? '+' : ''}${d} 分`}`;
-    state.sandboxPromptSeed = `A店 ${qty} 件 × ¥100 用 ¥${yuan} 券，末项实扣 ¥${f(cuts[qty - 1])}（差 ${d} 分），为什么只能兜底末项不能改总账？`;
-  };
-  bindEvents(['sp-coupon', 'sp-qty'], run); $('sp-quiz').addEventListener('click', () => quizWithScenario(state.sandboxPromptSeed)); run();
-}
-
-function renderCalcPerfEtl(pane, spec) {
-  pane.innerHTML = `<div class="sb-box"><div class="sb-title">${esc(spec.title || 'HAR WebP & 通用 ETL 收益沙盘')}</div>
-    <div class="sb-ctrl"><label>首屏图片数</label><input id="pe-imgs" type="range" min="10" max="50" value="25"><span id="pe-imgs-v" class="mono" style="font-weight:800;">25 张</span></div>
-    <div class="sb-ctrl"><label>改造阶段</label><select id="pe-mode"><option value="after">Java 同步 WebP（3,011 资源 0 缺失）</option><option value="before">改造前：原图直出（HAR 取证）</option></select></div>
-    <div class="sb-grid-2"><div class="sb-card" id="pe-sc"><div>首屏传输体积</div><div class="sb-kv mono" id="pe-sz"></div></div><div class="sb-card" id="pe-tc"><div>最慢横幅耗时</div><div class="sb-kv mono" id="pe-tm"></div></div></div>
-    <div class="sb-card ok"><strong>通用参数化 ETL 对账收益</strong><div class="sb-grid-3" style="margin-top:5px;"><div>人工成本 <strong>-30%</strong></div><div>差错率 <strong>5%+→&lt;1%</strong></div><div>开发量 <strong>-30%+</strong></div></div></div>
-    <div class="sb-eq" id="pe-eq"></div><button class="quiz-btn" id="pe-quiz" type="button">🎯 拿当前硬账场景考我 1 题</button></div>`;
-  const run = () => {
-    const imgs = Number($('pe-imgs').value), m = $('pe-mode').value; $('pe-imgs-v').textContent = `${imgs} 张`;
-    if (m === 'before') { $('pe-sc').className = 'sb-card bad'; $('pe-tc').className = 'sb-card bad'; $('pe-sz').textContent = `${(imgs * 0.99).toFixed(2)} MB`; $('pe-tm').textContent = '17.0s (4.4MB)'; $('pe-eq').className = 'sb-eq bad'; $('pe-eq').textContent = '✗ 原图直压带宽，旧 Python 扫描脚本失稳'; }
-    else { $('pe-sc').className = 'sb-card ok'; $('pe-tc').className = 'sb-card ok'; $('pe-sz').textContent = `≈ ${(imgs * 0.08).toFixed(2)} MB`; $('pe-tm').textContent = '< 1.0s'; $('pe-eq').className = 'sb-eq'; $('pe-eq').textContent = '✓ Java 同步 WebP + 3,011 资源全量对账 0 缺失'; }
-    state.sandboxPromptSeed = `首屏 ${imgs} 张图拉 HAR 取证后改 Java 同步 WebP 对账 3,011 资源 0 缺失，并做 31 项回归 + SHA256 单类热修。`;
-  };
-  bindEvents(['pe-imgs', 'pe-mode'], run); $('pe-quiz').addEventListener('click', () => quizWithScenario(state.sandboxPromptSeed)); run();
-}
-
-function renderCalcGpuPrecision(pane, spec) {
-  pane.innerHTML = `<div class="sb-box"><div class="sb-title">${esc(spec.title || '边缘 GPU 显存账与溢出沙盘')}</div>
-    <div class="sb-ctrl"><label>运行配置</label><select id="gp-mode"><option value="fp16">AMP FP16 训练（踩坑状态）</option><option value="fp32_train">全精度 FP32 训练（稳定破冰）</option><option value="onnx_infer">常驻推理 FP16/ONNX（生产部署）</option></select></div>
-    <div class="sb-card"><div style="display:flex;justify-content:space-between;font-size:11.5px;margin-bottom:4px;"><span>显存占用 (15.3GB)</span><span id="gp-vt" class="mono" style="font-weight:800;"></span></div><div class="vram-bar"><div id="gp-vf" class="vram-used"></div></div></div>
-    <div class="sb-grid-2"><div class="sb-card"><div>GradScaler 跳过</div><div class="sb-kv mono" id="gp-sk"></div></div><div class="sb-card"><div>收敛 / 延迟</div><div class="sb-kv mono" id="gp-lt"></div></div></div>
-    <div class="sb-eq" id="gp-eq"></div><button class="quiz-btn" id="gp-quiz" type="button">🎯 拿当前精度模式考我 1 题</button></div>`;
-  const run = () => {
-    const m = $('gp-mode').value;
-    if (m === 'fp16') { $('gp-vt').textContent = '5.2 / 15.3 GB'; $('gp-vf').style.cssText = 'width:34%;background:var(--brick);'; $('gp-vf').textContent = '34%'; $('gp-sk').textContent = '频繁跳过'; $('gp-lt').textContent = '召回卡死'; $('gp-eq').className = 'sb-eq bad'; $('gp-eq').textContent = '✗ Turing FP16 分布回归分支反向梯度上溢'; }
-    else if (m === 'fp32_train') { $('gp-vt').textContent = '6.5–7.9 GB'; $('gp-vf').style.cssText = 'width:47%;background:var(--gold);'; $('gp-vf').textContent = '47%'; $('gp-sk').textContent = '0% 归零'; $('gp-lt').textContent = '稳定收敛'; $('gp-eq').className = 'sb-eq'; $('gp-eq').textContent = '✓ 切 FP32 训练消除溢出，显存不到一半'; }
-    else { $('gp-vt').textContent = '2.8 / 15.3 GB'; $('gp-vf').style.cssText = 'width:18%;background:var(--pine);'; $('gp-vf').textContent = '18%'; $('gp-sk').textContent = '推理态'; $('gp-lt').textContent = '1.29–1.47s'; $('gp-eq').className = 'sb-eq'; $('gp-eq').textContent = '✓ 训练 FP32 + 推理 FP16/ONNX 兼顾稳定与速度'; }
-    state.sandboxPromptSeed = `在 T4 GPU 选择模式 ${m} 时，如何排查数值溢出并验证推理导出没丢精度？`;
-  };
-  bindEvents(['gp-mode'], run); $('gp-quiz').addEventListener('click', () => quizWithScenario(state.sandboxPromptSeed)); run();
-}
-
-function renderCalcPipelineSpeed(pane, spec) {
-  pane.innerHTML = `<div class="sb-box"><div class="sb-title">${esc(spec.title || '13 节点并发提速沙盘')}</div>
-    <label class="chk-row"><input type="checkbox" id="ps-w" checked><span>warmup() 常驻显存（省冷加载 ~20s）</span></label>
-    <label class="chk-row"><input type="checkbox" id="ps-v" checked><span>QFCA+ 改 PyTorch CUDA 向量化</span></label>
-    <label class="chk-row"><input type="checkbox" id="ps-p" checked><span>parallel_group 并发 + 三轨道投票账本</span></label>
-    <div class="sb-grid-2"><div class="sb-card" id="ps-lc"><div>估算单图耗时</div><div class="sb-kv mono" id="ps-lt"></div></div><div class="sb-card ok"><div>课程迁移第 1 轮</div><div class="sb-kv mono">2.68 → 2.20</div></div></div>
-    <div class="sb-eq" id="ps-eq"></div><button class="quiz-btn" id="ps-quiz" type="button">🎯 拿当前优化组合考我 1 题</button></div>`;
-  const run = () => {
-    const w = $('ps-w').checked, v = $('ps-v').checked, p = $('ps-p').checked;
-    let s = 1.4 + (w ? 0 : 20.0) + (v ? 0 : 14.5) + (p ? 0 : 2.1);
-    $('ps-lt').textContent = `${s.toFixed(2)}s`;
-    $('ps-lc').className = `sb-card ${w && v && p ? 'ok' : (s > 15 ? 'bad' : 'warn')}`;
-    $('ps-eq').className = `sb-eq ${w && v && p ? '' : 'bad'}`;
-    $('ps-eq').textContent = w && v && p ? '✓ 冷加载归零，单图压回 1.29–1.47s' : '⚠ 尚有明显阻塞瓶颈';
-    state.sandboxPromptSeed = `流水线开关 warmup=${w} CUDA向量化=${v} 并发=${p}，耗时 ${s.toFixed(1)}s，如何防合成数据带偏真实纹理？`;
-  };
-  bindEvents(['ps-w', 'ps-v', 'ps-p'], run); $('ps-quiz').addEventListener('click', () => quizWithScenario(state.sandboxPromptSeed)); run();
-}
-
-function renderCalcFunnelVote(pane, spec) {
-  pane.innerHTML = `<div class="sb-box"><div class="sb-title">${esc(spec.title || '两级漏斗与加权投票沙盘')}</div>
-    <div class="sb-ctrl"><label>初筛留存率</label><input id="fv-pass" type="range" min="1" max="30" value="5"><span id="fv-pv" class="mono" style="font-weight:800;">5%</span></div>
-    <div class="sb-ctrl"><label>投票阈值</label><input id="fv-th" type="range" min="30" max="90" step="5" value="60"><span id="fv-tv" class="mono" style="font-weight:800;">0.60</span></div>
-    <div class="sb-grid-3"><div class="sb-card"><div>M1 (0.5)</div><select id="fv-a" style="width:100%;font-size:12px;"><option value="1">命中</option><option value="0">否决</option></select></div><div class="sb-card"><div>M2 (0.3)</div><select id="fv-b" style="width:100%;font-size:12px;"><option value="1">命中</option><option value="0">否决</option></select></div><div class="sb-card"><div>M3 (0.2)</div><select id="fv-c" style="width:100%;font-size:12px;"><option value="0">否决</option><option value="1">命中</option></select></div></div>
-    <div class="sb-grid-2"><div class="sb-card"><div>算力节省</div><div class="sb-kv mono" id="fv-sv"></div></div><div class="sb-card"><div>加权得分</div><div class="sb-kv mono" id="fv-sc"></div></div></div>
-    <div class="sb-eq" id="fv-eq"></div><button class="quiz-btn" id="fv-quiz" type="button">🎯 拿当前投票组合考我 1 题</button></div>`;
-  const run = () => {
-    const pass = Number($('fv-pass').value), th = Number($('fv-th').value) / 100;
-    const sc = Number($('fv-a').value) * 0.5 + Number($('fv-b').value) * 0.3 + Number($('fv-c').value) * 0.2;
-    $('fv-pv').textContent = `${pass}%`; $('fv-tv').textContent = th.toFixed(2); $('fv-sv').textContent = `${100 - pass}%`; $('fv-sc').textContent = sc.toFixed(2);
-    $('fv-eq').className = `sb-eq ${sc >= th ? '' : 'bad'}`;
-    $('fv-eq').textContent = sc >= th ? `✓ ${sc.toFixed(2)} ≥ ${th.toFixed(2)} → 放行告警` : `✗ ${sc.toFixed(2)} < ${th.toFixed(2)} → 过滤误报`;
-    state.sandboxPromptSeed = `两级漏斗初筛放行 ${pass}%，加权投票 ${sc.toFixed(2)}（阈值 ${th.toFixed(2)}），如果其中一个复核模型挂了怎么降级？`;
-  };
-  bindEvents(['fv-pass', 'fv-th', 'fv-a', 'fv-b', 'fv-c'], run); $('fv-quiz').addEventListener('click', () => quizWithScenario(state.sandboxPromptSeed)); run();
-}
-
-function renderCalcLabelAudit(pane, spec) {
-  pane.innerHTML = `<div class="sb-box"><div class="sb-title">${esc(spec.title || '3,954 框画框清洗沙盘')}</div>
-    <div class="sb-ctrl"><label>复核方式</label><select id="la-mode"><option value="boxed">画框聚焦重审 + 车牌困难负样本</option><option value="raw">肉眼盲审整图</option></select></div>
-    <div class="sb-grid-2"><div class="sb-card" id="la-ec"><div>误判脏标率</div><div class="sb-kv mono" id="la-er"></div></div><div class="sb-card ok"><div>归因偏差纠正</div><div class="sb-kv mono" id="la-fx"></div></div></div>
-    <div class="sb-grid-3"><div class="sb-card"><div>总量</div><strong class="mono">3,954</strong></div><div class="sb-card"><div>真实错标</div><strong class="mono">479</strong></div><div class="sb-card"><div>正样本</div><strong class="mono">3,093</strong></div></div>
-    <div class="sb-eq" id="la-eq"></div><button class="quiz-btn" id="la-quiz" type="button">🎯 拿这次清洗踩坑考我 1 题</button></div>`;
-  const run = () => {
-    const m = $('la-mode').value;
-    if (m === 'raw') { $('la-ec').className = 'sb-card bad'; $('la-er').textContent = '≈ 20%'; $('la-fx').textContent = '未纠偏'; $('la-eq').className = 'sb-eq bad'; $('la-eq').textContent = '✗ 整图干扰误伤正样本'; }
-    else { $('la-ec').className = 'sb-card ok'; $('la-er').textContent = '精准剔除'; $('la-fx').textContent = '纠正 42%'; $('la-eq').className = 'sb-eq'; $('la-eq').textContent = '✓ 画框纠偏 42%，补车牌负样本压低误报'; }
-    state.sandboxPromptSeed = `审 3,954 框纠偏了 42% 归因偏差，如果数据涨到 10 万框怎么避免纯人工看图？`;
-  };
-  bindEvents(['la-mode'], run); $('la-quiz').addEventListener('click', () => quizWithScenario(state.sandboxPromptSeed)); run();
-}
-
-function renderFaultLab(pane, spec, n) {
-  const chain = spec.chain || (n.anchors || []).slice(0, 4);
-  const faults = spec.faults || [{ label: '高并发重复请求', prompt: `针对「${n.title}」，并发重放两次怎么防重复副作用？`, naive: '直接执行两次写入。', guarded: '唯一幂等键 + 状态条件更新。' }];
-  let activeFault = 0, guarded = true;
-  pane.innerHTML = `<div class="sb-box"><div class="sb-title">${esc(spec.title || `${n.title} · 故障实验台`)}</div>
-    <div class="chain-row">${chain.map((s, i) => `<span class="chain-step">${esc(s)}</span>${i < chain.length - 1 ? '<span class="chain-arrow">→</span>' : ''}`).join('')}</div>
-    <div class="fault-pills" id="fl-pills">${faults.map((f, i) => `<button class="fault-btn ${i === 0 ? 'active' : ''}" type="button" data-fidx="${i}">⚡ ${esc(f.label)}</button>`).join('')}</div>
-    <div class="guard-toggle"><button id="fl-on" class="on-guarded" type="button">🛡️ 开启源码护栏</button><button id="fl-off" type="button">💥 关闭护栏裸奔</button></div>
-    <div id="fl-res" class="sb-card ok"></div><button id="fl-quiz" class="quiz-btn" type="button">🎯 拿当前故障场景考我 1 题</button></div>`;
-  const paint = () => {
-    const f = faults[activeFault];
-    $('fl-pills').querySelectorAll('[data-fidx]').forEach((b, i) => b.classList.toggle('active', i === activeFault));
-    $('fl-on').className = guarded ? 'on-guarded' : ''; $('fl-off').className = !guarded ? 'on-naive' : '';
-    $('fl-res').className = `sb-card ${guarded ? 'ok' : 'bad'}`;
-    $('fl-res').innerHTML = guarded ? `<strong>🛡️ 防御生效：</strong>${esc(f.guarded)}` : `<strong>💥 线上翻车：</strong>${esc(f.naive)}`;
-    state.sandboxPromptSeed = f.prompt;
-  };
-  $('fl-pills').querySelectorAll('[data-fidx]').forEach(b => b.addEventListener('click', () => { activeFault = Number(b.getAttribute('data-fidx')); paint(); }));
-  $('fl-on').addEventListener('click', () => { guarded = true; paint(); }); $('fl-off').addEventListener('click', () => { guarded = false; paint(); });
-  $('fl-quiz').addEventListener('click', () => quizWithScenario(state.sandboxPromptSeed)); paint();
-}
-
-function renderDiffAndSpots() {
-  const n = activeNode(); if (!n) return;
-  $('ba-before').innerHTML = `<div class="ba-head"><span style="color:var(--brick);">Before · 摸底初答</span><span class="mono">${n.before_score != null ? n.before_score + '分' : '--'}</span></div><div>${esc(n.before_answer || '（尚未作答）')}</div>`;
-  const skel = n.after_skeleton || [];
-  $('ba-after').innerHTML = `<div class="ba-head"><span style="color:var(--pine);">After · 通关骨架</span><span class="mono">${n.after_score != null ? n.after_score + '分' : '--'}</span></div>${skel.length ? `<ol class="ba-list">${skel.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : '<div>答过 1 轮或点「💡 点透 / 🎓 补课」自动提炼。</div>'}`;
-  const spots = state.workspace?.blind_spots || [];
-  $('spot-list').innerHTML = spots.length ? [...spots].reverse().slice(0, 12).map(s => `<div class="spot-item"><span class="node-id">${esc(s.node)}</span><span style="flex:1;">${esc(s.text)}</span></div>`).join('') : '<div style="font-size:12px;color:var(--muted);">暂无卡壳记录。</div>';
-}
-
-/* ==== 30m Blind Mock Exam ==== */
-function fmtMMSS(sec) {
-  const s = Math.max(0, sec | 0);
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-}
-function renderExamDesk() {
-  const ex = state.exam; if (!ex) return;
-  document.body.classList.add('exam-active');
-  $('zone-pill').classList.add('hidden');
-  $('stuck-pill').classList.add('hidden');
-  $('exam-timer-pill').classList.remove('hidden');
-  $('exam-timer-pill').textContent = `⏱ ${fmtMMSS(state.examRemainSec)}`;
-  $('btn-exam-exit').classList.remove('hidden');
-  $('btn-exam-finish').classList.toggle('hidden', ex.status === 'finished');
-  $('active-title').textContent = ex.lang === 'en' ? '🥊 30m Blind Mock Interview (EN)' : '🥊 30 分钟全真盲盒模考';
-  const doneTurns = (ex.records || []).length;
-  $('active-meta').textContent = ex.status === 'finished' ? `已交卷判分 · 共 ${doneTurns} 轮` : `盲考进行中 · 第 ${Math.min(doneTurns + 1, ex.max_turns)}/${ex.max_turns} 轮（不亮题签 · 会跨模块打断）`;
-
-  let feed = (ex.turns || []).map(t => t.role === 'user'
-    ? `<div class="bubble user"><div class="bubble-meta"><span>我</span></div><div class="bubble-body">${esc(t.text)}</div></div>`
-    : `<div class="bubble interviewer"><div class="bubble-meta"><span>🥊 盲测面试官</span></div><div class="bubble-body">${esc(t.text)}</div></div>`).join('');
-
-  if (ex.status === 'finished' && ex.verdict) {
-    const v = ex.verdict;
-    const cls = v.decision.includes('Strong') || v.decision === 'Hire' ? 'vs-hire' : (v.decision.includes('Weak') ? 'vs-weak' : 'vs-no');
-    const rx = (v.prescription_node_ids || []).map(nid => `<button class="btn btn-sm btn-gold" type="button" onclick="jumpFromExam('${esc(nid)}')">🎯 去补短板 [${esc(nid)}]</button>`).join('');
-    feed += `<div class="verdict-card">
-      <div class="verdict-head"><span class="verdict-stamp ${cls}">${esc(v.decision)}</span><span class="mono" style="font-size:18px;font-weight:900;">${v.overall_score}/100</span></div>
-      <div style="font-size:12.5px;color:#CBD5E1;">${esc(v.summary)}</div>
-      <div><strong style="font-size:12px;color:#6EE7B7;">✅ 立住资深感的加分点</strong><ul class="verdict-list">${(v.hire_signals || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li>无</li>'}</ul></div>
-      <div><strong style="font-size:12px;color:#FCA5A5;">🩸 导致掉档的致命破绽</strong><ul class="verdict-list">${(v.kill_shots || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li>无明显硬伤</li>'}</ul></div>
-      <div class="rx-row">${rx}</div>
-    </div>`;
-  }
-  if (state.busy) feed += `<div class="loading-tip">盲测面试官正在判卷并决定打断追问还是跨模块跳题...</div>`;
-  $('chat-feed').innerHTML = feed;
-  $('chat-feed').scrollTop = $('chat-feed').scrollHeight;
-}
-window.jumpFromExam = (nid) => { exitExam(); state.activeNodeId = nid; renderAll(); toast(`已切到短板战区 [${nid}]`); };
-async function startExam() {
-  try {
-    toast('正在抽题开启 30 分钟全真盲盒模考...');
-    const res = await api('/api/exam/start', { method: 'POST', body: JSON.stringify({ workspace_id: state.workspaceId, duration_min: 30, lang: state.lang, persona: state.personaId }) });
-    state.exam = res.exam;
-    state.examRemainSec = res.exam.duration_sec || 1800;
-    clearInterval(state.examTimer);
-    state.examTimer = setInterval(() => {
-      if (!state.exam || state.exam.status === 'finished') { clearInterval(state.examTimer); return; }
-      state.examRemainSec -= 1;
-      $('exam-timer-pill').textContent = `⏱ ${fmtMMSS(state.examRemainSec)}`;
-      if (state.examRemainSec <= 0) finishExam();
-    }, 1000);
-    renderExamDesk();
-    $('answer-input').focus();
-  } catch (err) { toast(`开启模考失败：${err.message}`); }
-}
-async function finishExam() {
-  if (!state.exam || state.busy) return;
-  state.busy = true; renderExamDesk();
-  try {
-    const res = await api('/api/exam/finish', { method: 'POST', body: JSON.stringify({ workspace_id: state.workspaceId, exam_id: state.exam.exam_id, provider_id: state.providerId }) });
-    state.exam = res.exam;
-    clearInterval(state.examTimer);
-    toast(`判决已出：${res.exam.verdict?.decision} (${res.exam.verdict?.overall_score}/100)`);
-  } catch (err) { toast(`交卷失败：${err.message}`); }
-  finally { state.busy = false; renderExamDesk(); }
-}
-function exitExam() {
-  clearInterval(state.examTimer);
-  state.examTimer = null;
-  state.exam = null;
-  document.body.classList.remove('exam-active');
-  renderAll();
-}
-
-/* ==== Submit Turn (routes to Blind Exam when active) ==== */
-async function submitTurn({ explicitReveal = false, isOralFinal = false, teachBackfill = false } = {}) {
-  if (state.exam && state.exam.status === 'active') {
-    const ans = $('answer-input').value.trim();
-    if (!ans || state.busy) { if (!ans) toast('请先回答盲测问题'); return; }
-    state.busy = true; renderExamDesk();
-    try {
-      const res = await api('/api/exam/turn', { method: 'POST', body: JSON.stringify({ workspace_id: state.workspaceId, exam_id: state.exam.exam_id, answer: ans, provider_id: state.providerId }) });
-      state.exam = res.exam;
-      $('answer-input').value = '';
-      if (res.exam.status === 'finished') { clearInterval(state.examTimer); toast(`盲测结束：${res.exam.verdict?.decision} (${res.exam.verdict?.overall_score}/100)`); }
-    } catch (err) { toast(`盲测报错：${err.message}`); }
-    finally { state.busy = false; renderExamDesk(); }
-    return;
-  }
-  const n = activeNode(); if (!n || state.busy) return;
-  const answer = $('answer-input').value.trim();
-  if (!explicitReveal && !teachBackfill && !answer) { toast('先作答或点右侧「🎯 考我」/「🎓 补课」'); return; }
-  const activeSq = getActiveSq(n);
-  const wasLocked = Boolean(activeSq && !activeSq.unlocked && !activeSq.practiced);
-
-  if (state.offlineMode && window.SIMobile) {
-    state.busy = true; renderDesk();
-    try {
-      const res = await SIMobile.runDirectDrillTurn({
-        workspace: state.workspace, node: n, activeSq, answer,
-        persona: state.personaId, lang: state.lang,
-        explicitReveal, isOralFinal, teachBackfill,
-      });
-      $('answer-input').value = '';
-      if (wasLocked || res.fast_tracked) state.showRefDrawer = true;
-      refreshMobileMoreStatus();
-      if (res.fast_tracked) toast(`⚡ 直连打穿！[${n.id}] 直通 Lv.4`);
-      else if (res.used_direct_api) toast(`🔵 已通过外出 API 判卷并入同步队列`);
-      else toast('📴 已离线解锁口语标杆并入同步队列');
-    } catch (err) {
-      toast(`外出 API 调用失败：${err.message.slice(0, 60)}`);
-    } finally { state.busy = false; renderAll(); }
-    return;
-  }
-
-  const p = state.providers.find(x => x.id === state.providerId);
-  if (p && !p.available) { updateProviderHint(); toast('当前通道未安装'); return; }
-  state.busy = true; renderDesk();
-  try {
-    const res = await api('/api/drill/turn', {
-      method: 'POST',
-      body: JSON.stringify({
-        workspace_id: state.workspaceId, node_id: n.id, answer,
-        sub_qid: activeSq?.qid || '',
-        provider_id: state.providerId, persona: state.personaId,
-        lang: state.lang,
-        explicit_reveal: explicitReveal, is_oral_final: isOralFinal, teach_backfill: teachBackfill,
-      }),
-    });
-    const idx = state.workspace.nodes.findIndex(x => x.id === n.id);
-    if (idx >= 0) state.workspace.nodes[idx] = res.node;
-    state.workspace.sessions_count = res.workspace_summary.sessions_count;
-    state.workspace.blind_spots = res.workspace_summary.blind_spots;
-    if (window.SIMobile) SIMobile.saveWorkspaceCache(state.workspace, null);
-    $('answer-input').value = '';
-    if (wasLocked || res.fast_tracked) state.showRefDrawer = true;
-    if (res.fast_tracked) toast(`⚡ 一击打穿！[${n.id}] 免修直通 Lv.4 可上场！可点「⚡ 闪电摸底」跳下一关`);
-    else if (res.leveled_up) toast(`🎉 [${n.id}] 升级至 Lv.${res.new_level}`);
-    else if (wasLocked) toast('🔓 已解锁并基于你的原话锻造「30秒人话版」');
-    else if (res.turn.buzzword_traps?.length) toast(`🎯 拦截黑话：${res.turn.buzzword_traps.join('、')}`);
-  } catch (err) {
-    if (err instanceof TypeError && window.SIMobile && SIMobile.loadWorkspaceCache(state.workspaceId)) {
-      state.offlineMode = true;
-      refreshMobileMoreStatus();
-      toast('连接 Mac 断开，已自动切至离线口袋模式');
-    } else {
-      showBanner('err', `<span><strong>${esc(state.providerId)}</strong> 报错：${esc(err.message)}</span><button class="btn btn-sm btn-primary" type="button" onclick="switchToMock()">切回离线演示</button>`);
-      toast(`调用失败：${err.message.slice(0, 60)}`);
-    }
-  } finally { state.busy = false; renderAll(); }
-}
-
-/* ==== SQLite Bank Modal ==== */
-async function loadBank(domain = '') {
-  const res = await api(`/api/bank/questions?workspace_id=${encodeURIComponent(state.workspaceId)}&domain=${encodeURIComponent(domain)}`);
-  const stats = res.stats || { domains: [], totals: {} };
-  const domSel = $('bank-domain');
-  const cur = domSel.value || domain;
-  domSel.innerHTML = `<option value="">全部行业 (${stats.totals.usable || 0})</option>` + stats.domains.map(d => `<option value="${esc(d.name)}">${esc(d.name)} (${d.count})</option>`).join('');
-  domSel.value = cur;
-  $('bank-stats').textContent = `可用 ${stats.totals.usable || 0} ｜ ⭐必考 ${stats.totals.starred || 0} ｜ 拉黑 ${stats.totals.blacklisted || 0}`;
-  const items = res.questions || [];
-  $('bank-list').innerHTML = items.length ? items.map(q => `
-    <div class="q-card ${q.status === 'starred' ? 'starred' : ''}">
-      <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center;">
-        <div><span class="node-id">${esc(q.domain)}</span> <span class="mini-badge mb-muted">${esc(q.source_kind)}</span> <span class="mini-badge mb-muted">命中 ${q.hit_count}</span></div>
-        <div style="display:flex;gap:4px;">
-          <button class="btn btn-sm" type="button" onclick="bankStatus('${esc(q.id)}','${q.status === 'starred' ? 'active' : 'starred'}')">${q.status === 'starred' ? '取消⭐' : '⭐必考'}</button>
-          <button class="btn btn-sm" type="button" onclick="bankStatus('${esc(q.id)}','blacklisted')">🗑️拉黑</button>
-          <button class="btn btn-sm btn-primary" type="button" onclick="bankGraft('${esc(q.id)}')">🎯嫁接成关</button>
-        </div>
-      </div>
-      <div><strong>${esc(q.question_stem)}</strong></div>
-      ${q.trap_point ? `<div style="font-size:11.5px;color:#9A3412;">测谎点：${esc(q.trap_point)}</div>` : ''}
-    </div>`).join('') : '<div class="panel-sub">当前筛选下暂无母题。</div>';
-}
-window.bankStatus = async (id, status) => {
-  await api('/api/bank/status', { method: 'POST', body: JSON.stringify({ workspace_id: state.workspaceId, id, status }) });
-  toast(status === 'blacklisted' ? '已拉黑该水题，不再出题' : '已更新母题状态');
-  await loadBank($('bank-domain').value);
-};
-window.bankGraft = async (id) => {
-  const res = await api('/api/bank/graft', { method: 'POST', body: JSON.stringify({ workspace_id: state.workspaceId, id, allow_stretch: true }) });
-  closeModals(); state.activeNodeId = res.created_ids[0] || state.activeNodeId;
-  await loadWorkspace(state.workspaceId); toast(`已嫁接为新关卡 [${res.created_ids[0]}]`);
-};
-
-/* ==== 60s Microphone (with plain-HTTP mobile timer fallback) ==== */
-async function toggleRecord() {
-  if (state.timerOnly || (state.recorder && state.recorder.state === 'recording')) { stopRecording(); return; }
-  if (!navigator.mediaDevices?.getUserMedia) {
-    state.timerOnly = true;
-    state.recRemain = 60; paintTimer(); $('btn-record').textContent = '⏹ 停止';
-    $('answer-input').focus();
-    toast('⏱️ 已开启 60s 倒计时！局域网 HTTP 下请点手机键盘自带 🎙️ 语音输入开口答');
-    state.recTimer = setInterval(() => { state.recRemain -= 1; paintTimer(); if (state.recRemain <= 0) stopRecording(); }, 1000);
-    return;
-  }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    state.recChunks = []; const rec = new MediaRecorder(stream); state.recorder = rec;
-    rec.ondataavailable = e => { if (e.data.size > 0) state.recChunks.push(e.data); };
-    rec.onstop = () => { const blob = new Blob(state.recChunks, { type: 'audio/webm' }); const a = $('audio-preview'); a.src = URL.createObjectURL(blob); a.classList.remove('hidden'); stream.getTracks().forEach(t => t.stop()); toast('录音完成可回听'); };
-    rec.start(); startSR(); state.recRemain = 60; paintTimer(); $('btn-record').textContent = '⏹ 停止';
-    state.recTimer = setInterval(() => { state.recRemain -= 1; paintTimer(); if (state.recRemain <= 0) stopRecording(); }, 1000);
-  } catch (err) { toast(`麦克风失败：${err.message}`); }
-}
-function startSR() { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return; try { const sr = new SR(); sr.lang = 'zh-CN'; sr.continuous = true; sr.onresult = e => { const t = e.results[e.results.length - 1]?.[0]?.transcript || ''; if (t) $('answer-input').value = ($('answer-input').value + ' ' + t).trim(); }; sr.start(); state.recognition = sr; } catch (_) {} }
-function stopRecording() {
-  clearInterval(state.recTimer); state.recTimer = null; state.timerOnly = false;
-  if (state.recognition) { try { state.recognition.stop(); } catch (_) {} state.recognition = null; }
-  if (state.recorder?.state === 'recording') state.recorder.stop();
-  $('btn-record').textContent = '🎙️ 60s 开口录音';
-  if ($('m-act-record')) {
-    $('m-act-record').textContent = '60s 计时';
-    $('m-act-record').classList.remove('recording');
-  }
-}
-function paintTimer() {
-  $('timer-num').textContent = `${state.recRemain}s`;
-  const f = $('timer-fill');
-  f.style.width = `${Math.max(0, (state.recRemain / 60) * 100)}%`;
-  f.style.background = state.recRemain > 25 ? 'var(--pine)' : state.recRemain > 10 ? 'var(--gold)' : 'var(--brick)';
-  if ($('m-act-record') && (state.timerOnly || state.recorder?.state === 'recording')) {
-    $('m-act-record').textContent = `停止 ${state.recRemain}s`;
-    $('m-act-record').classList.add('recording');
-  }
-}
-
-function closeModals() { ['scout-modal', 'bank-modal', 'config-modal', 'manual-modal', 'mobile-modal', 'cheat-modal'].forEach(id => $(id).classList.add('hidden')); }
-window.closeModals = closeModals;
-
-function setRightTab(which) {
-  ['sandbox', 'backfill', 'diff'].forEach(t => {
-    $(`tab-${t}`).classList.toggle('active', t === which);
-    $(`${t}-pane`).classList.toggle('hidden', t !== which);
-  });
-}
-
-$('ws-select').addEventListener('change', e => loadWorkspace(e.target.value));
-$('persona-select').addEventListener('change', e => { state.personaId = e.target.value; toast(`已切换透镜：${e.target.selectedOptions[0].text}`); });
-$('provider-select').addEventListener('change', e => { state.providerId = e.target.value; updateProviderHint(); });
-$('btn-send').addEventListener('click', () => submitTurn());
-$('btn-reveal').addEventListener('click', () => submitTurn({ explicitReveal: true }));
-$('btn-backfill').addEventListener('click', () => submitTurn({ teachBackfill: true }));
-$('btn-oral').addEventListener('click', () => submitTurn({ isOralFinal: true }));
-$('btn-record').addEventListener('click', toggleRecord);
-$('answer-input').addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') submitTurn(); });
-$('tab-sandbox').addEventListener('click', () => setRightTab('sandbox'));
-$('tab-backfill').addEventListener('click', () => setRightTab('backfill'));
-$('tab-diff').addEventListener('click', () => setRightTab('diff'));
-
-$('btn-ping').addEventListener('click', async () => {
-  const p = state.providers.find(x => x.id === state.providerId);
-  if (p && !p.available) { updateProviderHint(); return; }
-  showBanner('', `<span>正在验活 <strong>${esc(state.providerId)}</strong>...</span>`);
-  try { const res = await api('/api/providers/ping', { method: 'POST', body: JSON.stringify({ provider_id: state.providerId }) }); showBanner(res.ok ? 'ok' : 'err', `<span>${res.ok ? '✅' : '⚠️'} ${esc(res.message)}</span><button class="btn btn-sm" type="button" onclick="this.parentElement.classList.add('hidden')">收起</button>`); }
-  catch (err) { showBanner('err', `<span>❌ ${esc(err.message)}</span><button class="btn btn-sm btn-primary" type="button" onclick="switchToMock()">用离线演示</button>`); }
-});
-
-$('btn-diag').addEventListener('click', () => {
-  const nodes = state.workspace?.nodes || [];
-  if (!nodes.length) return;
-  const curIdx = nodes.findIndex(x => x.id === state.activeNodeId);
-  let target = null;
-  for (let offset = 1; offset <= nodes.length; offset++) {
-    const cand = nodes[(curIdx + offset) % nodes.length];
-    if ((cand.level || 0) === 0) { target = cand; break; }
-  }
-  if (!target) { toast('🎉 全部战区已完成摸底定级！'); return; }
-  state.activeNodeId = target.id;
-  state.showSubqDrawer = false;
-  state.showRefDrawer = false;
-  renderAll();
-  $('answer-input').focus();
-  toast(`⚡ 闪电摸底 [${target.id}]：一枪答透（≥82分四灯全亮）直通 Lv.4`);
-});
-
-function setModalTab(which) {
-  ['debrief', 'brag', 'cold'].forEach(t => {
-    $(`mtab-${t}`).classList.toggle('active', t === which);
-    $(`mpane-${t}`).classList.toggle('hidden', t !== which);
-  });
-}
-
-$('btn-lang').addEventListener('click', () => {
-  state.lang = state.lang === 'zh' ? 'en' : 'zh';
-  $('btn-lang').textContent = state.lang === 'en' ? '🌍 EN' : '🇨🇳 中文';
-  $('btn-lang').classList.toggle('pine', state.lang === 'en');
-  $('answer-input').placeholder = state.lang === 'en'
-    ? 'Simple English (or mixed ZH/EN) is fine — we will forge a crisp 30s spoken English version from your words!'
-    : '用大白话作答（触发黑话会自动追问边界；Cmd/Ctrl + Enter 发送）';
-  toast(state.lang === 'en' ? '🌍 已切至 Simple English 外企技术口语档' : '🇨🇳 已切回中文实战档');
-});
-
-$('btn-exam').addEventListener('click', startExam);
-$('btn-exam-finish').addEventListener('click', finishExam);
-$('btn-exam-exit').addEventListener('click', exitExam);
-
-async function openCheatSheet() {
-  try {
-    const res = state.offlineMode && window.SIMobile
-      ? SIMobile.buildOfflineCheatsheet(state.workspace, state.lang)
-      : await api(`/api/workspace/cheatsheet?workspace_id=${encodeURIComponent(state.workspaceId)}&lang=${state.lang}`);
-    state.cheatMd = res.markdown || '';
-    $('cheat-meta').textContent = `${res.title} · 生成于 ${res.generated_at}（零模型等待）`;
-    const rls = (res.redlines || []).map(r => `<li><strong>[${esc(r.node_id)}] ${esc(r.title)}</strong>：${esc(r.safe_line || '严守实绩边界')}</li>`).join('')
-      + (res.honesty_rules || []).map(h => `<li>${esc(h)}</li>`).join('');
-    const spots = (res.pinned_remedies || []).map(p => `<li>🔥 <strong>[${esc(p.node_id)}] ${esc(p.title)}</strong>：${esc(p.line)}</li>`).join('')
-      + (res.recent_spots || []).map(s => `<li><code>[${esc(s.node)}]</code> ${esc(s.text)}</li>`).join('');
-    const metrics = (res.hard_metrics || []).map(m => `<span class="chip mono">${esc(m)}</span>`).join('');
-    const scripts = (res.power_scripts || []).map(p => `<li><strong>[${esc(p.node_id)}] ${esc(p.title)}</strong>：${esc(p.script)}</li>`).join('');
-    $('cheat-body').innerHTML = `
-      <div class="cheat-sec"><h4>一、🔴 穿帮雷区与诚实护栏（先守底线）</h4><ul class="ba-list">${rls || '<li>暂无高风险雷区</li>'}</ul></div>
-      <div class="cheat-sec"><h4>二、🔥 回马枪与近期错题</h4><ul class="ba-list">${spots || '<li>暂无近期盲区</li>'}</ul></div>
-      <div class="cheat-sec"><h4>三、🗣️ 30 秒王牌金句 &amp; 核心硬数字</h4>${metrics ? `<div class="cheat-metrics">${metrics}</div>` : ''}<ul class="ba-list">${scripts || '<li>答完 1 轮任意母题自动沉淀金句</li>'}</ul></div>`;
-    $('cheat-modal').classList.remove('hidden');
-  } catch (err) { toast(`急救卡加载失败：${err.message}`); }
-}
-$('btn-cheat').addEventListener('click', openCheatSheet);
-$('btn-cheat-copy').addEventListener('click', () => copyText(state.cheatMd));
-$('btn-cheat-dl').addEventListener('click', () => {
-  const blob = new Blob([state.cheatMd], { type: 'text/markdown;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `cheatsheet-${state.workspaceId}.md`; a.click(); URL.revokeObjectURL(a.href);
-  toast('已下载 Obsidian Markdown 急救卡');
-});
-
-$('btn-scout').addEventListener('click', () => {
-  if (state.workspace?.repo_path && !$('br-repo').value.trim()) $('br-repo').value = state.workspace.repo_path;
-  $('scout-modal').classList.remove('hidden');
-});
-$('mtab-debrief').addEventListener('click', () => setModalTab('debrief'));
-$('mtab-brag').addEventListener('click', () => setModalTab('brag'));
-$('mtab-cold').addEventListener('click', () => setModalTab('cold'));
-
-$('btn-db-submit').addEventListener('click', async () => {
-  const company = $('db-company').value.trim();
-  const raw = $('db-text').value.trim();
-  if (state.offlineMode && window.SIMobile) {
-    try {
-      const res = SIMobile.queueOfflineDebrief(state.workspace, { company_tag: company, raw_debrief: raw, lang: state.lang });
-      $('db-text').value = '';
-      state.activeNodeId = res.node.id; state.showRefDrawer = true;
-      closeModals(); renderAll(); refreshMobileMoreStatus();
-      if (document.body.classList.contains('mobile-shell')) setMobileTab('desk');
-      toast(`🔥 已离线暂存回马枪 [${res.node.id}]，连 Mac 后自动挂源码`);
-    } catch (err) { toast(err.message); }
-    return;
-  }
-  try {
-    toast('正在关联本地代码并锻造补救话术...');
-    const res = await api('/api/debrief/ingest', { method: 'POST', body: JSON.stringify({ workspace_id: state.workspaceId, company_tag: company, raw_debrief: raw, provider_id: state.providerId, lang: state.lang }) });
-    $('db-text').value = '';
-    const wsList = await api('/api/workspaces'); state.workspaces = wsList.workspaces || [];
-    $('ws-select').innerHTML = state.workspaces.map(w => `<option value="${esc(w.id)}">${esc(w.label)}</option>`).join('');
-    state.workspaceId = res.workspace_id; $('ws-select').value = res.workspace_id;
-    state.activeNodeId = res.node.id; state.showRefDrawer = true; state.showSubqDrawer = false;
-    closeModals(); await loadWorkspace(res.workspace_id);
-    if (document.body.classList.contains('mobile-shell')) setMobileTab('desk');
-    toast(`🔥 已置顶回马枪 [${res.node.id}]，补救话术已解锁！`);
-  } catch (err) { toast(`复盘导入失败：${err.message}`); }
-});
-
-$('btn-br-git').addEventListener('click', async () => {
-  try {
-    const res = await api('/api/brag/git_preview', { method: 'POST', body: JSON.stringify({ repo_path: $('br-repo').value.trim() }) });
-    $('br-commit-wrap').classList.remove('hidden');
-    $('br-commit').innerHTML = (res.commits || []).map(c => `<option value="${esc(c.hash)}">${esc(c.hash)} (${esc(c.date)}) ${esc(c.subject)}</option>`).join('') || '<option value="">无提交记录</option>';
-    $('br-diff').textContent = res.diff_excerpt || '（无 diff 摘要）';
-    toast(`已读取 ${res.commits?.length || 0} 条提交`);
-  } catch (err) { toast(`读取 Git 失败：${err.message}`); }
-});
-$('br-commit').addEventListener('change', async e => {
-  try { const res = await api('/api/brag/git_preview', { method: 'POST', body: JSON.stringify({ repo_path: $('br-repo').value.trim(), commit_ref: e.target.value }) }); $('br-diff').textContent = res.diff_excerpt || ''; } catch (_) {}
-});
-$('btn-br-submit').addEventListener('click', async () => {
-  const story = $('br-story').value.trim();
-  if (state.offlineMode && window.SIMobile) {
-    try {
-      const res = SIMobile.queueOfflineBrag(state.workspace, { raw_story: story, lang: state.lang });
-      state.bragMd = res.obsidian_markdown || '';
-      $('br-out').classList.remove('hidden'); $('br-md').textContent = state.bragMd;
-      state.activeNodeId = res.node.id;
-      renderAll(); refreshMobileMoreStatus();
-      toast(`🎖️ 已离线暂存战功 [${res.node.id}]，连 Mac 后自动同步`);
-    } catch (err) { toast(err.message); }
-    return;
-  }
-  try {
-    toast('正在冻结战功并生成 Obsidian 卡片...');
-    const res = await api('/api/brag/capture', { method: 'POST', body: JSON.stringify({ workspace_id: state.workspaceId, repo_path: $('br-repo').value.trim(), commit_ref: $('br-commit').value || '', raw_story: story, provider_id: state.providerId, lang: state.lang }) });
-    state.bragMd = res.obsidian_markdown || '';
-    $('br-out').classList.remove('hidden');
-    $('br-md').textContent = state.bragMd;
-    const wsList = await api('/api/workspaces'); state.workspaces = wsList.workspaces || [];
-    $('ws-select').innerHTML = state.workspaces.map(w => `<option value="${esc(w.id)}">${esc(w.label)}</option>`).join('');
-    state.workspaceId = res.workspace_id; $('ws-select').value = res.workspace_id;
-    state.activeNodeId = res.node.id;
-    await loadWorkspace(res.workspace_id);
-    toast(`🎖️ 已冻结战功 [${res.node.id}]，可点「复制 MD」存入大脑！`);
-  } catch (err) { toast(`保存战功失败：${err.message}`); }
-});
-$('btn-br-copy').addEventListener('click', () => copyText(state.bragMd));
-$('btn-sc-preview').addEventListener('click', async () => {
-  try {
-    const res = await api('/api/scout/preview', { method: 'POST', body: JSON.stringify({ repo_path: $('sc-repo').value.trim(), resume_text: $('sc-resume').value.trim(), jd_text: $('sc-jd').value.trim() }) });
-    const out = $('sc-preview-out'); out.classList.remove('hidden');
-    out.innerHTML = `<div class="sb-card ok"><strong>推断赛道：</strong>${esc(res.domain)} ｜ <strong>目标跨级：</strong>${esc(res.stretch_tier)}<br><strong>检索词：</strong>${res.search_queries.map(esc).join(' / ')}</div>`
-      + (res.smells.length ? res.smells.slice(0, 5).map(s => `<div class="smell-card"><strong>⚠ ${esc(s.rule_id)}</strong> (${esc(s.file)}:${s.line})<br>${esc(s.interview_hook)}</div>`).join('') : '<div class="panel-sub">未扫到明显坏味道（或未填本地路径）。</div>')
-      + (res.git_fixes.length ? `<div class="sb-card"><strong>Git 排障考古 (${res.git_fixes.length} 条)：</strong>${res.git_fixes.slice(0, 3).map(g => `${esc(g.commit)} ${esc(g.subject)}`).join('；')}</div>` : '');
-  } catch (err) { toast(`预览失败：${err.message}`); }
-});
-$('btn-sc-run').addEventListener('click', async () => {
-  try {
-    toast('正在执行 Claim–Evidence–Gap 审计并创建独立实战库...');
-    const res = await api('/api/onboarding/coldstart', {
-      method: 'POST',
-      body: JSON.stringify({
-        workspace_id: state.workspaceId,
-        create_new: $('sc-new-ws').checked,
-        workspace_title: $('sc-title').value.trim(),
-        repo_path: $('sc-repo').value.trim(),
-        resume_text: $('sc-resume').value.trim(),
-        jd_text: $('sc-jd').value.trim(),
-        notes_markdown: $('sc-notes').value.trim(),
-        provider_id: state.providerId,
-        use_web_search: $('sc-web').checked,
-      }),
-    });
-    const wsList = await api('/api/workspaces');
-    state.workspaces = wsList.workspaces || [];
-    $('ws-select').innerHTML = state.workspaces.map(w => `<option value="${esc(w.id)}">${esc(w.label)}</option>`).join('');
-    state.workspaceId = res.workspace_id;
-    $('ws-select').value = res.workspace_id;
-    state.activeNodeId = res.workspace?.nodes?.[0]?.id || '';
-    state.showSubqDrawer = false;
-    state.showRefDrawer = false;
-    closeModals();
-    await loadWorkspace(res.workspace_id);
-    const zc = res.summary?.zone_counts || {};
-    toast(`🚀 已建库「${res.workspace?.title}」：🟢${zc.grounded || 0} 🟡${zc.stretch_plus_one || 0} 🔴${zc.defensibility_risk || 0}`);
-    $('answer-input').focus();
-  } catch (err) { toast(`冷启动建库失败：${err.message}`); }
-});
-
-$('btn-bank').addEventListener('click', async () => { $('bank-modal').classList.remove('hidden'); await loadBank(''); });
-$('bank-domain').addEventListener('change', e => loadBank(e.target.value));
-$('btab-list').addEventListener('click', () => { $('btab-list').classList.add('active'); $('btab-paste').classList.remove('active'); $('bpane-list').classList.remove('hidden'); $('bpane-paste').classList.add('hidden'); });
-$('btab-paste').addEventListener('click', () => { $('btab-paste').classList.add('active'); $('btab-list').classList.remove('active'); $('bpane-paste').classList.remove('hidden'); $('bpane-list').classList.add('hidden'); });
-$('btn-paste-submit').addEventListener('click', async () => {
-  try {
-    const res = await api('/api/bank/paste', { method: 'POST', body: JSON.stringify({ workspace_id: state.workspaceId, domain: $('paste-domain').value.trim(), raw_notes: $('paste-text').value.trim(), provider_id: state.providerId, graft_to_workspace: $('paste-graft').checked }) });
-    $('paste-text').value = ''; toast(`已提炼入库 ${res.inserted_ids.length} 题` + (res.created_node_ids.length ? ` 并嫁接 ${res.created_node_ids.length} 关` : ''));
-    if (res.created_node_ids.length) { state.activeNodeId = res.created_node_ids[0]; await loadWorkspace(state.workspaceId); }
-    $('btab-list').click(); await loadBank('');
-  } catch (err) { toast(`入库失败：${err.message}`); }
-});
-
-$('btn-mobile').addEventListener('click', async () => {
-  try {
-    const info = await api('/api/lan_info');
-    state.lanInfo = info;
-    $('mob-status').textContent = info.lan_enabled
-      ? (info.https_enabled
-        ? `✅ 双栈 HTTP(:${info.port}) + HTTPS(:${info.https_port}) 已开启！首次用手机点开 /setup 信任一次证书即可永久解锁真离线与网页录音：`
-        : `✅ 局域网监听已开启（${info.bound_host}:${info.port}），推荐手机直接打开 /m 专版（自动进底栏 App 壳）：`)
-      : `⚠️ 当前仅监听本机（${info.bound_host}:${info.port}）。请用 python3 server.py --lan --https --port ${info.port} 重启以开启手机 HTTPS 访问。`;
-    const rows = [];
-    if (info.https_enabled) {
-      const setupUrl = info.setup_url || `${info.mdns_url}/setup`;
-      const httpsMobile = `${info.https_mdns_url}/m`;
-      rows.push(`<div class="sb-card warn"><div class="panel-sub">第 1 次手机信任 HTTPS（仅需 20 秒）</div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;"><span class="mono" style="font-size:13px;font-weight:900;">${esc(setupUrl)}</span><button class="btn btn-sm btn-primary" type="button" onclick="copyText(${esc(JSON.stringify(setupUrl))})">复制</button></div></div>`);
-      rows.push(`<div class="sb-card ok"><div class="panel-sub">日常 HTTPS 手机专版（真离线 + 60s 网页录音）</div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;"><span class="mono" style="font-size:13px;font-weight:900;">${esc(httpsMobile)}</span><button class="btn btn-sm btn-pine" type="button" onclick="copyText(${esc(JSON.stringify(httpsMobile))})">复制</button></div></div>`);
-      (info.https_lan_urls || []).forEach(u => {
-        const ipHttps = `${u}/m`;
-        rows.push(`<div class="sb-card"><div class="panel-sub">备用局域网 IP HTTPS 手机专版</div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;"><span class="mono" style="font-size:13px;font-weight:900;">${esc(ipHttps)}</span><button class="btn btn-sm" type="button" onclick="copyText(${esc(JSON.stringify(ipHttps))})">复制</button></div></div>`);
-      });
-    } else {
-      const mdnsMobile = `${info.mdns_url}/m`;
-      rows.push(`<div class="sb-card ok"><div class="panel-sub">iPhone / iPad 推荐（手机 PWA 专版 /m）</div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;"><span class="mono" style="font-size:13.5px;font-weight:900;">${esc(mdnsMobile)}</span><button class="btn btn-sm btn-primary" type="button" onclick="copyText(${esc(JSON.stringify(mdnsMobile))})">复制</button></div></div>`);
-      (info.lan_urls || []).forEach(u => {
-        const mobileIpUrl = `${u}/m`;
-        rows.push(`<div class="sb-card"><div class="panel-sub">安卓 / 通用局域网 IP 手机专版</div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;"><span class="mono" style="font-size:13.5px;font-weight:900;">${esc(mobileIpUrl)}</span><button class="btn btn-sm" type="button" onclick="copyText(${esc(JSON.stringify(mobileIpUrl))})">复制</button></div></div>`);
-      });
-    }
-    rows.push(`<div class="sb-card"><div class="panel-sub">在当前 Mac 直接预览手机版界面</div><div style="margin-top:5px;display:flex;gap:6px;flex-wrap:wrap;"><a href="/m" class="btn btn-sm btn-pine" style="display:inline-block;text-decoration:none;">📱 预览手机版 (/m)</a><a href="/setup" class="btn btn-sm" style="display:inline-block;text-decoration:none;">🔒 查看证书安装页 (/setup)</a></div></div>`);
-    $('mob-urls').innerHTML = rows.join('');
-    $('mobile-modal').classList.remove('hidden');
-  } catch (err) { toast(`读取局域网信息失败：${err.message}`); }
-});
-
-/* ==== Mobile Shell Event Wiring ==== */
-window.addEventListener('resize', syncMobileShellClass);
-document.querySelectorAll('.m-tab-btn').forEach(b => b.addEventListener('click', () => setMobileTab(b.getAttribute('data-mtab'))));
-document.querySelectorAll('.tree-filter-btn').forEach(b => b.addEventListener('click', () => {
-  state.treeFilter = b.getAttribute('data-tf');
-  document.querySelectorAll('.tree-filter-btn').forEach(x => x.classList.toggle('active', x === b));
-  renderTree();
-}));
-$('m-btn-send').addEventListener('click', () => submitTurn());
-$('m-btn-sync').addEventListener('click', syncOfflineQueueToMac);
-$('m-title-btn').addEventListener('click', () => setMobileTab('tree'));
-$('m-btn-lang').addEventListener('click', () => {
-  $('btn-lang').click();
-  $('m-btn-lang').textContent = state.lang === 'en' ? 'EN' : '中';
-  $('m-btn-lang').classList.toggle('en-on', state.lang === 'en');
-});
-$('m-btn-cheat').addEventListener('click', openCheatSheet);
-$('m-hero-diag').addEventListener('click', () => { $('btn-diag').click(); setMobileTab('desk'); });
-$('m-act-reveal').addEventListener('click', () => submitTurn({ explicitReveal: true }));
-$('m-act-backfill').addEventListener('click', () => submitTurn({ teachBackfill: true }));
-$('m-act-oral').addEventListener('click', () => submitTurn({ isOralFinal: true }));
-$('m-act-record').addEventListener('click', toggleRecord);
-
-$('mm-btn-sync').addEventListener('click', syncOfflineQueueToMac);
-$('mm-btn-reconnect').addEventListener('click', () => { if (window.SIMobile) SIMobile.setForceOffline(false); window.location.reload(); });
-$('mm-btn-sim-offline').addEventListener('click', () => {
-  if (!window.SIMobile) return;
-  const next = !SIMobile.getForceOffline();
-  SIMobile.setForceOffline(next);
-  if (next) { enterOfflineMode('已开启模拟离线'); setMobileTab('more'); }
-  else window.location.reload();
-});
-$('mm-act-debrief').addEventListener('click', () => { setModalTab('debrief'); $('scout-modal').classList.remove('hidden'); });
-$('mm-act-brag').addEventListener('click', () => { setModalTab('brag'); $('scout-modal').classList.remove('hidden'); });
-$('mm-act-exam').addEventListener('click', () => {
-  if (state.offlineMode) { toast('30m 盲测需连接 Mac 服务端（离线可先用 过招 / 急救卡）'); return; }
-  setMobileTab('desk'); startExam();
-});
-$('mm-act-cheat').addEventListener('click', openCheatSheet);
-$('mm-ws-select').addEventListener('change', e => loadWorkspace(e.target.value));
-$('mm-persona-select').addEventListener('change', e => {
-  state.personaId = e.target.value; $('persona-select').value = e.target.value;
-  toast(`已切换透镜：${e.target.selectedOptions[0].text}`);
-});
-$('mm-btn-bank').addEventListener('click', () => {
-  if (state.offlineMode) { toast('SQLite 母题库需连 Mac 查看（已缓存的 206 题可直接点底部「战区」）'); return; }
-  $('btn-bank').click();
-});
-$('mm-api-mode').addEventListener('change', e => {
-  const mode = e.target.value;
-  $('mm-base-wrap').classList.toggle('hidden', mode !== 'openai_compat');
-  if (mode === 'gemini' && !$('mm-api-model').value.includes('gemini')) $('mm-api-model').value = 'gemini-2.5-flash';
-  if (mode === 'openai_compat' && $('mm-api-model').value.includes('gemini')) $('mm-api-model').value = 'deepseek-chat';
-});
-$('mm-btn-save-api').addEventListener('click', () => {
-  if (!window.SIMobile) return;
-  const saved = SIMobile.saveApiConfig({
-    mode: $('mm-api-mode').value,
-    baseUrl: $('mm-api-base').value,
-    model: $('mm-api-model').value,
-    apiKey: $('mm-api-key').value,
-  });
-  $('mm-api-msg').textContent = `已保存至本机 localStorage（${saved.mode} / ${saved.model}）`;
-  refreshMobileMoreStatus();
-  toast('已保存外出直连 API 配置');
-});
-$('mm-btn-ping-api').addEventListener('click', async () => {
-  if (!window.SIMobile) return;
-  $('mm-api-msg').textContent = '正在测通外出 API...';
-  try {
-    const cfg = SIMobile.saveApiConfig({
-      mode: $('mm-api-mode').value,
-      baseUrl: $('mm-api-base').value,
-      model: $('mm-api-model').value,
-      apiKey: $('mm-api-key').value,
-    });
-    const res = await SIMobile.pingDirectApi(cfg);
-    $('mm-api-msg').textContent = res.message;
-    toast(res.ok ? '外出 API 已测通' : '测通未通过');
-  } catch (err) {
-    $('mm-api-msg').textContent = `❌ ${err.message}`;
-    toast(`测通失败：${err.message.slice(0, 40)}`);
-  }
-});
-$('mm-btn-export').addEventListener('click', () => {
-  if (!window.SIMobile || !state.workspace) { toast('暂无可导出的快照'); return; }
-  const txt = SIMobile.exportSnapshotJson(state.workspace);
-  const blob = new Blob([txt], { type: 'application/json;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = `si-pocket-${state.workspaceId}.json`; a.click(); URL.revokeObjectURL(a.href);
-  toast('已导出离线口袋快照 JSON');
-});
-$('mm-btn-import').addEventListener('click', () => $('mm-import-file').click());
-$('mm-import-file').addEventListener('change', async e => {
-  const file = e.target.files?.[0]; if (!file || !window.SIMobile) return;
-  try {
-    const parsed = SIMobile.parseSnapshotJson(await file.text());
-    SIMobile.saveWorkspaceCache(parsed.workspace, null);
-    (parsed.queue || []).forEach(op => SIMobile.enqueueOp(op));
-    state.workspaceId = parsed.workspace.workspace_id;
-    state.workspace = parsed.workspace;
-    state.activeNodeId = parsed.workspace.nodes[0]?.id || '';
-    renderAll({ forceSandbox: true });
-    refreshMobileMoreStatus();
-    toast(`已导入 ${parsed.workspace.nodes.length} 关离线快照`);
-  } catch (err) { toast(`导入失败：${err.message}`); }
-  e.target.value = '';
-});
-
-$('btn-config').addEventListener('click', () => $('config-modal').classList.remove('hidden'));
-$('btn-save-cfg').addEventListener('click', async () => {
-  try {
-    const payload = { openai_compat: { base_url: $('cfg-url').value.trim(), model: $('cfg-model').value.trim() } };
-    const k = $('cfg-key').value.trim(); if (k) payload.openai_compat.api_key = k;
-    const res = await api('/api/providers/config', { method: 'POST', body: JSON.stringify(payload) });
-    state.providers = res.providers || []; renderProviderSelect(); closeModals(); toast('配置已保存至本机 private/');
-  } catch (err) { toast(`保存失败：${err.message}`); }
-});
-
-boot().catch(err => toast(`初始化失败：${err.message}`));
-</script>
+<script src="/app.js"></script>
 </body>
 </html>

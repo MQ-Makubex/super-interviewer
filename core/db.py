@@ -19,6 +19,7 @@ from core.storage import EXAMPLES_DIR, PRIVATE_DIR
 SEED_FILE = EXAMPLES_DIR / "seed_questions.json"
 PERSONAL_DB = PRIVATE_DIR / "interviewer.db"
 DEMO_DB = PRIVATE_DIR / "demo_interviewer.db"
+_INITIALIZED_DBS: set[str] = set()
 
 
 def resolve_db_path(workspace_id: str | None = None, db_path: Path | None = None) -> Path:
@@ -36,8 +37,13 @@ def make_question_id(domain: str, question_stem: str) -> str:
 
 def _connect(path: Path) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(path))
+    conn = sqlite3.connect(str(path), timeout=10.0)
     conn.row_factory = sqlite3.Row
+    try:
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA busy_timeout=5000;")
+    except sqlite3.Error:
+        pass
     return conn
 
 
@@ -47,6 +53,9 @@ def init_db(
     load_seeds: bool = True,
 ) -> Path:
     target = resolve_db_path(workspace_id, db_path)
+    cache_key = f"{target.resolve()}::{int(load_seeds)}"
+    if cache_key in _INITIALIZED_DBS and target.is_file():
+        return target
     with _connect(target) as conn:
         conn.execute(
             """
@@ -77,6 +86,7 @@ def init_db(
                 upsert_questions(seeds, source_kind="seed", workspace_id=workspace_id, db_path=target)
         except (OSError, json.JSONDecodeError):
             pass
+    _INITIALIZED_DBS.add(cache_key)
     return target
 
 

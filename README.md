@@ -19,6 +19,13 @@
 
 ---
 
+## V1.0 整站品质升级（模块化前端 · 统一设计系统 · 生产级并发安全）
+
+- **统一苹果 / Linear 视觉语言（Mac & 手机双端一致）**：Porcelain-Stone `#F6F7F9` + Pure White + Obsidian `#0F172A` + Emerald `#059669`，彻底去除杂色与冗余图标，单行 `56px` 毛玻璃顶栏 + 手机端原生 Bottom Sheet / 4-Tab 毛玻璃底栏。
+- **前端解耦模块化**：将 2,625 行单文件拆分为 `web/index.html`（语义骨架）+ `web/styles.css`（统一设计令牌）+ `web/app.js`（模块化控制器）+ `web/mobile_offline.js`（离线引擎）。
+- **高频体验打磨**：`⌘K` / `Ctrl+K` 全局模糊搜索（离线瞬搜 206 题）· **今日推荐**最高 ROI 战区 · 思考骨架屏 + 计时 + **可中断取消**（`AbortController`）· 口语版**一键复制 + 离线 TTS 朗读** · 轻量富文本渲染 · 草稿自动保存 + 自适应高度输入框 · 离线直连 API 版 **30m 盲盒模考**。
+- **生产级可靠性**：`save_workspace` 按文件加锁 + `tmp + fsync + os.replace` 原子写 + 滚动 `.json.bak` 备份；SQLite 开启 `WAL` 并发模式与初始化缓存；服务端支持 `HEAD`、2MB 请求体护栏与 `GET /api/workspace/backup` 一键备份下载。
+
 ## V0.5 双端体验：手机专属 PWA 离线口袋 + Mac 关机直连 API + 一键同步
 
 同一份零依赖后端，桌面端保留三栏高密度工作台，手机端自动切为微信式拇指底栏 App 壳（`/m` 或屏幕宽度 `≤ 860px`）：

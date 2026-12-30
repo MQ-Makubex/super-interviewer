@@ -623,6 +623,147 @@
     return { node: localNode, obsidian_markdown: md, queued: true };
   }
 
+  function saveDraft(key, text) {
+    try {
+      const k = 'si_draft_v1:' + String(key || 'default');
+      if (!text) global.localStorage.removeItem(k);
+      else global.localStorage.setItem(k, String(text));
+    } catch (_) {}
+  }
+
+  function loadDraft(key) {
+    try {
+      return global.localStorage.getItem('si_draft_v1:' + String(key || 'default')) || '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function clearDraft(key) {
+    saveDraft(key, '');
+  }
+
+  function startOfflineExam(workspace, opts) {
+    const o = opts || {};
+    const nodes = (workspace && workspace.nodes) || [];
+    if (!nodes.length) throw new Error('离线题库为空，请先连一次 Mac 缓存题库');
+    const cfg = loadApiConfig();
+    if (cfg.mode === 'offline_only' || !String(cfg.apiKey || '').trim()) {
+      throw new Error('离线盲测需要外出 API Key，请先到「我的」填入 Gemini Key（连 Mac 则零 Key 可用）');
+    }
+    const ranked = [...nodes].sort((a, b) => {
+      const score = (n) => (n.pinned_review ? 100 : 0) + (n.tier_zone === 'defensibility_risk' ? 60 : 0) + (5 - (n.level || 0)) * 5;
+      return score(b) - score(a);
+    });
+    const picked = ranked.slice(0, 5);
+    const first = picked[0];
+    const firstQ = (getActiveSq(first) && getActiveSq(first).question) || first.opening_question || first.title;
+    const intro = o.lang === 'en'
+      ? `30-minute blind mock (offline Direct-API). No hints, no labels. First question:\n\n${firstQ}`
+      : `30 分钟全真盲盒模考已开始（离线直连 API）。不亮题签、无提示，直接开打第一题：\n\n${firstQ}`;
+    return {
+      exam_id: genOpId('oex'),
+      offline: true,
+      status: 'active',
+      lang: o.lang || 'zh',
+      persona: o.persona || 'architect',
+      duration_sec: (o.duration_min || 30) * 60,
+      max_turns: picked.length,
+      queue: picked.map((n) => n.id),
+      queue_nodes: picked.map((n) => ({
+        id: n.id,
+        title: n.title,
+        anchors: (n.anchors || []).slice(0, 4),
+        question: (getActiveSq(n) && getActiveSq(n).question) || n.opening_question || n.title,
+      })),
+      turns: [{ role: 'interviewer', text: intro }],
+      records: [],
+      verdict: null,
+    };
+  }
+
+  async function runOfflineExamTurn(examState, answer, cfg) {
+    const activeCfg = cfg || loadApiConfig();
+    const idx = examState.records.length;
+    const curNode = examState.queue_nodes[Math.min(idx, examState.queue_nodes.length - 1)];
+    const nextNode = examState.queue_nodes[idx + 1] || null;
+    const buzz = detectBuzzwords(answer);
+    const langRule = examState.lang === 'en'
+      ? 'Respond in crisp Simple Spoken Engineering English.'
+      : 'Respond in blunt, plain-spoken Chinese (senior Bar Raiser tone).';
+    const sys = [
+      'You are a strict Bar Raiser running a blind mock interview.',
+      langRule,
+      'Grade the candidate answer strictly (0-100) and reply with ONE terse line + the next question.',
+      'Return STRICT JSON ONLY: {"score":number,"flaw":string,"reply":string}',
+    ].join('\n');
+    const usr = [
+      `Current topic (hidden from candidate): [${curNode.id}] ${curNode.title} (${curNode.anchors.join(', ')})`,
+      `Question asked: ${curNode.question}`,
+      `Candidate answer: ${answer}`,
+      `Local buzzwords detected: ${buzz.join(', ') || 'none'}`,
+      nextNode ? `Next topic to transition into: ${nextNode.title} — ${nextNode.question}` : 'This is the final round; acknowledge briefly without asking a new question.',
+    ].join('\n');
+
+    const raw = await callDirectLlm(activeCfg, sys, usr, true);
+    const parsed = extractJsonObject(raw) || { score: 65, flaw: '', reply: raw.slice(0, 400) };
+    const score = typeof parsed.score === 'number' ? Math.max(0, Math.min(100, Math.round(parsed.score))) : 65;
+
+    examState.turns.push({ role: 'user', text: answer });
+    examState.records.push({
+      node_id: curNode.id,
+      title: curNode.title,
+      score,
+      flaw: String(parsed.flaw || ''),
+      buzzwords: buzz,
+    });
+    examState.turns.push({ role: 'interviewer', text: String(parsed.reply || (nextNode ? nextNode.question : '本轮结束，正在出判决。')) });
+
+    if (examState.records.length >= examState.max_turns) {
+      return finishOfflineExam(examState, activeCfg);
+    }
+    return examState;
+  }
+
+  async function finishOfflineExam(examState, cfg) {
+    if (examState.status === 'finished' && examState.verdict) return examState;
+    const activeCfg = cfg || loadApiConfig();
+    const avg = examState.records.length
+      ? Math.round(examState.records.reduce((s, r) => s + (r.score || 0), 0) / examState.records.length)
+      : 0;
+    const weakIds = [...examState.records]
+      .sort((a, b) => a.score - b.score)
+      .filter((r) => r.score < 78)
+      .map((r) => r.node_id)
+      .slice(0, 3);
+    const fallbackDecision = avg >= 86 ? 'Strong Hire' : avg >= 76 ? 'Hire' : avg >= 62 ? 'Weak Hire' : 'No Hire';
+    let verdict = {
+      decision: fallbackDecision,
+      overall_score: avg,
+      summary: examState.lang === 'en' ? `Offline blind mock completed (${examState.records.length} rounds).` : `离线盲盒模考完成，共 ${examState.records.length} 轮。`,
+      hire_signals: examState.records.filter((r) => r.score >= 76).map((r) => `[${r.node_id}] ${r.title} (${r.score})`),
+      kill_shots: examState.records.filter((r) => r.score < 72).map((r) => `[${r.node_id}] ${r.flaw || '深度证据或兜底不足'} (${r.score})`),
+      prescription_node_ids: weakIds.length ? weakIds : examState.queue.slice(0, 2),
+    };
+    if (examState.records.length && activeCfg.mode !== 'offline_only' && activeCfg.apiKey) {
+      try {
+        const raw = await callDirectLlm(
+          activeCfg,
+          'You are a Bar Raiser hiring committee chair. Return STRICT JSON ONLY: {"decision":"Strong Hire"|"Hire"|"Weak Hire"|"No Hire","overall_score":number,"summary":string,"hire_signals":[string],"kill_shots":[string]}',
+          `Records: ${JSON.stringify(examState.records)}`,
+          true
+        );
+        const p = extractJsonObject(raw);
+        if (p && p.decision) {
+          verdict = Object.assign(verdict, p, { prescription_node_ids: weakIds.length ? weakIds : examState.queue.slice(0, 2) });
+        }
+      } catch (_) {}
+    }
+    examState.status = 'finished';
+    examState.verdict = verdict;
+    return examState;
+  }
+
   global.SIMobile = {
     saveWorkspaceCache,
     loadWorkspaceCache,
@@ -638,9 +779,15 @@
     saveApiConfig,
     getForceOffline,
     setForceOffline,
+    saveDraft,
+    loadDraft,
+    clearDraft,
     buildOfflineCheatsheet,
     pingDirectApi,
     runDirectDrillTurn,
+    startOfflineExam,
+    runOfflineExamTurn,
+    finishOfflineExam,
     queueOfflineDebrief,
     queueOfflineBrag,
     detectBuzzwords,
