@@ -373,6 +373,12 @@ class TestV03OptimalEngine(unittest.TestCase):
             secret_hits = code_reader.fetch_jit_code_evidence(str(root), [".env:1"])
             self.assertEqual(secret_hits, [])
 
+    def test_lan_info_endpoint(self) -> None:
+        st, body = server.dispatch_api("GET", "/api/lan_info", {}, {})
+        self.assertEqual(st, 200)
+        self.assertIn(".local:", body["mdns_url"])
+        self.assertIsInstance(body["lan_urls"], list)
+
     def test_coldstart_isolation_and_diagnostic_fast_track(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)

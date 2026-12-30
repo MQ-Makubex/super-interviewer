@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import socket
 import sys
 import traceback
 from http import HTTPStatus
@@ -32,6 +33,35 @@ from core.storage import (  # noqa: E402
 )
 
 WEB_DIR = ROOT_DIR / "web"
+SERVER_HOST = "127.0.0.1"
+SERVER_PORT = 8765
+
+
+def detect_lan_info(host: str = SERVER_HOST, port: int = SERVER_PORT) -> dict[str, Any]:
+    """Return local LAN/mDNS URLs dynamically without writing private IPs to logs."""
+    raw_host = socket.gethostname().strip()
+    local_name = raw_host if raw_host.endswith(".local") else f"{raw_host}.local"
+    mdns_url = f"http://{local_name}:{port}"
+    lan_urls: list[str] = []
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            sock.connect(("198.51.100.1", 80))
+            ip = sock.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                lan_urls.append(f"http://{ip}:{port}")
+        finally:
+            sock.close()
+    except OSError:
+        pass
+    return {
+        "bound_host": host,
+        "port": port,
+        "lan_enabled": host in ("0.0.0.0", "::", ""),
+        "mdns_url": mdns_url,
+        "lan_urls": lan_urls,
+        "hint": "请确认手机与电脑连在同一个 Wi-Fi，且手机未开启全局 VPN/代理拦截局域网。",
+    }
 
 
 def dispatch_api(
@@ -45,6 +75,9 @@ def dispatch_api(
     try:
         if method == "GET" and path == "/api/health":
             return HTTPStatus.OK, {"ok": True, "version": "0.3.0"}
+
+        if method == "GET" and path == "/api/lan_info":
+            return HTTPStatus.OK, detect_lan_info(SERVER_HOST, SERVER_PORT)
 
         if method == "GET" and path == "/api/personas":
             return HTTPStatus.OK, {"personas": list_personas()}
@@ -293,24 +326,33 @@ class SuperInterviewerHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    global SERVER_HOST, SERVER_PORT
     parser = argparse.ArgumentParser(description="Start Super Interviewer local Web studio")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="Bind port (default: 8765)")
+    parser.add_argument("--lan", action="store_true", help="Expose on local Wi-Fi (bind 0.0.0.0)")
     args = parser.parse_args()
+
+    host = "0.0.0.0" if args.lan else args.host
+    SERVER_HOST = host
+    SERVER_PORT = args.port
 
     prov = detect_providers()
     avail = [p["id"] for p in prov["providers"] if p["available"]]
     ws_list = [w["id"] for w in available_workspaces()]
     stats = db.get_bank_stats(workspace_id=ws_list[0] if ws_list else "demo")
+    lan_info = detect_lan_info(host, args.port)
 
     print("==========================================================")
     print("  Super Interviewer V0.3 (Claim-Evidence-Gap + Fast-Track + JIT Code)")
-    print(f"  URL       : http://{args.host}:{args.port}")
+    print(f"  URL       : http://127.0.0.1:{args.port}")
+    if lan_info["lan_enabled"]:
+        print(f"  LAN (WiFi): {lan_info['mdns_url']} (click 📱 in UI for LAN IP)")
     print(f"  Workspaces: {', '.join(ws_list)} | SQLite Bank: {stats['totals']['usable']} Qs")
     print(f"  Providers : {', '.join(avail)} (default: {prov['default_provider']})")
     print("==========================================================")
 
-    httpd = ThreadingHTTPServer((args.host, args.port), SuperInterviewerHandler)
+    httpd = ThreadingHTTPServer((host, args.port), SuperInterviewerHandler)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

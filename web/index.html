@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Super Interviewer V0.2 · 本地优先苏格拉底面试训练舱</title>
+<title>Super Interviewer V0.3 · 本地优先苏格拉底面试训练舱</title>
 <style>
   :root {
     --bg: #F4EFE4;
@@ -251,6 +251,15 @@
     .tree-body { max-height: 250px; }
     .desk { min-height: auto; }
   }
+  @media (max-width: 768px) {
+    .topbar { padding: 9px 11px; gap: 7px; }
+    .brand h1 { font-size: 14px; }
+    .tree-body { max-height: 200px; }
+    textarea#answer-input, .field input, .field textarea, .field select, .ref-input, .top-select { font-size: 16px; }
+    .top-select { max-width: 165px; padding: 5px 7px; }
+    .chat-feed { max-height: 360px; }
+    .modal { padding: 14px; border-radius: 14px; }
+  }
 </style>
 </head>
 <body>
@@ -271,6 +280,7 @@
       <button id="btn-diag" class="top-btn pine" type="button" title="跳到下一个未摸底战区，一击答透免修直通 Lv.4">⚡ 闪电摸底</button>
       <button id="btn-bank" class="top-btn" type="button">📚 题库</button>
       <button id="btn-scout" class="top-btn accent" type="button">🚀 冷启动建库</button>
+      <button id="btn-mobile" class="top-btn" type="button" title="查看同一 Wi-Fi 手机访问地址">📱 手机</button>
       <button id="btn-config" class="top-btn" type="button">⚙</button>
     </div>
   </header>
@@ -423,6 +433,24 @@
     </div>
   </div>
 
+  <!-- 手机局域网访问弹窗 -->
+  <div id="mobile-modal" class="modal-mask hidden">
+    <div class="modal" style="max-width:500px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3>📱 手机局域网访问</h3>
+        <button class="btn" type="button" onclick="closeModals()">关闭</button>
+      </div>
+      <p id="mob-status" style="font-size:12.5px;color:var(--muted);"></p>
+      <div id="mob-urls" class="stack"></div>
+      <div class="sb-card warn" style="font-size:12px;line-height:1.55;">
+        <strong>排查小贴士：</strong><br>
+        1. 手机与 Mac 必须连在<strong>同一个 Wi-Fi</strong>。<br>
+        2. 若手机开了代理/VPN，请先关掉或放行局域网流量。<br>
+        3. 局域网 HTTP 下浏览器会禁用网页麦克风，点 <strong>「60s 开口录音」</strong> 会自动切为 60s 倒计时，直接点手机键盘自带的 <strong>🎙️ 语音输入</strong> 即可开口作答。
+      </div>
+    </div>
+  </div>
+
   <!-- Ollama / API 配置弹窗 -->
   <div id="config-modal" class="modal-mask hidden">
     <div class="modal" style="max-width:480px;">
@@ -454,7 +482,7 @@ const state = {
   providers: [], providerId: 'mock',
   activeNodeId: '', renderedSandboxNodeId: '', sandboxPromptSeed: '',
   showSubqDrawer: false, showRefDrawer: false,
-  busy: false, recorder: null, recChunks: [], recTimer: null, recRemain: 60, recognition: null,
+  busy: false, recorder: null, recChunks: [], recTimer: null, recRemain: 60, recognition: null, timerOnly: false,
 };
 
 const $ = id => document.getElementById(id);
@@ -572,6 +600,9 @@ function renderTree() {
     state.showSubqDrawer = false;
     state.showRefDrawer = false;
     renderAll();
+    if (window.innerWidth <= 1140) {
+      document.querySelector('.desk')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }));
 }
 
@@ -1027,10 +1058,17 @@ window.bankGraft = async (id) => {
   await loadWorkspace(state.workspaceId); toast(`已嫁接为新关卡 [${res.created_ids[0]}]`);
 };
 
-/* ==== 60s Microphone ==== */
+/* ==== 60s Microphone (with plain-HTTP mobile timer fallback) ==== */
 async function toggleRecord() {
-  if (state.recorder && state.recorder.state === 'recording') { stopRecording(); return; }
-  if (!navigator.mediaDevices?.getUserMedia) { toast('当前浏览器不支持麦克风'); return; }
+  if (state.timerOnly || (state.recorder && state.recorder.state === 'recording')) { stopRecording(); return; }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    state.timerOnly = true;
+    state.recRemain = 60; paintTimer(); $('btn-record').textContent = '⏹ 停止';
+    $('answer-input').focus();
+    toast('⏱️ 已开启 60s 倒计时！局域网 HTTP 下请点手机键盘自带 🎙️ 语音输入开口答');
+    state.recTimer = setInterval(() => { state.recRemain -= 1; paintTimer(); if (state.recRemain <= 0) stopRecording(); }, 1000);
+    return;
+  }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     state.recChunks = []; const rec = new MediaRecorder(stream); state.recorder = rec;
@@ -1041,10 +1079,10 @@ async function toggleRecord() {
   } catch (err) { toast(`麦克风失败：${err.message}`); }
 }
 function startSR() { const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR) return; try { const sr = new SR(); sr.lang = 'zh-CN'; sr.continuous = true; sr.onresult = e => { const t = e.results[e.results.length - 1]?.[0]?.transcript || ''; if (t) $('answer-input').value = ($('answer-input').value + ' ' + t).trim(); }; sr.start(); state.recognition = sr; } catch (_) {} }
-function stopRecording() { clearInterval(state.recTimer); state.recTimer = null; if (state.recognition) { try { state.recognition.stop(); } catch (_) {} state.recognition = null; } if (state.recorder?.state === 'recording') state.recorder.stop(); $('btn-record').textContent = '🎙️ 60s 开口录音'; }
+function stopRecording() { clearInterval(state.recTimer); state.recTimer = null; state.timerOnly = false; if (state.recognition) { try { state.recognition.stop(); } catch (_) {} state.recognition = null; } if (state.recorder?.state === 'recording') state.recorder.stop(); $('btn-record').textContent = '🎙️ 60s 开口录音'; }
 function paintTimer() { $('timer-num').textContent = `${state.recRemain}s`; const f = $('timer-fill'); f.style.width = `${Math.max(0, (state.recRemain / 60) * 100)}%`; f.style.background = state.recRemain > 25 ? 'var(--pine)' : state.recRemain > 10 ? 'var(--gold)' : 'var(--brick)'; }
 
-function closeModals() { ['scout-modal', 'bank-modal', 'config-modal', 'manual-modal'].forEach(id => $(id).classList.add('hidden')); }
+function closeModals() { ['scout-modal', 'bank-modal', 'config-modal', 'manual-modal', 'mobile-modal'].forEach(id => $(id).classList.add('hidden')); }
 window.closeModals = closeModals;
 
 function setRightTab(which) {
@@ -1147,6 +1185,21 @@ $('btn-paste-submit').addEventListener('click', async () => {
     if (res.created_node_ids.length) { state.activeNodeId = res.created_node_ids[0]; await loadWorkspace(state.workspaceId); }
     $('btab-list').click(); await loadBank('');
   } catch (err) { toast(`入库失败：${err.message}`); }
+});
+
+$('btn-mobile').addEventListener('click', async () => {
+  try {
+    const info = await api('/api/lan_info');
+    $('mob-status').textContent = info.lan_enabled
+      ? `✅ 局域网监听已开启（${info.bound_host}:${info.port}），直接用手机浏览器打开下面任一地址：`
+      : `⚠️ 当前仅监听本机（${info.bound_host}:${info.port}）。请用 python3 server.py --lan --port ${info.port} 重启以开启手机访问。`;
+    const rows = [`<div class="sb-card ok"><div class="panel-sub">iPhone / iPad 推荐（Bonjour 直连）</div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;"><span class="mono" style="font-size:14px;font-weight:900;">${esc(info.mdns_url)}</span><button class="btn btn-sm btn-primary" type="button" onclick="copyText(${esc(JSON.stringify(info.mdns_url))})">复制</button></div></div>`];
+    (info.lan_urls || []).forEach(u => {
+      rows.push(`<div class="sb-card"><div class="panel-sub">安卓 / 通用局域网 IP 地址</div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;"><span class="mono" style="font-size:14px;font-weight:900;">${esc(u)}</span><button class="btn btn-sm" type="button" onclick="copyText(${esc(JSON.stringify(u))})">复制</button></div></div>`);
+    });
+    $('mob-urls').innerHTML = rows.join('');
+    $('mobile-modal').classList.remove('hidden');
+  } catch (err) { toast(`读取局域网信息失败：${err.message}`); }
 });
 
 $('btn-config').addEventListener('click', () => $('config-modal').classList.remove('hidden'));
