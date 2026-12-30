@@ -3,53 +3,76 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#1E293B">
+<meta name="theme-color" content="#F6F7F9">
 <title>启用本机 HTTPS · Super Interviewer</title>
 <style>
   :root {
-    --bg: #F4EFE4; --card: #FFFFFF; --ink: #1C1917; --ink-2: #44403C; --muted: #6B6259;
-    --line: #E6DEC8; --navy: #1E293B; --pine: #2A6F57; --pine-bg: #E7F4EE; --pine-bd: #B6DCCB;
-    --gold-bg: #FEF4DF; --gold-bd: #F0D29A; --brick-bg: #FFF1EC; --brick-bd: #F3C4B4; --brick: #D95D39;
+    --bg: #F6F7F9; --card: #FFFFFF; --ink: #0F172A; --ink-2: #334155; --muted: #64748B;
+    --line: rgba(15, 23, 42, 0.08); --accent: #059669; --accent-bg: #ECFDF5; --accent-bd: #A7F3D0;
+    --warn-bg: #FFFBEB; --warn-bd: #FDE68A; --warn-ink: #92400E;
+    --err-bg: #FEF2F2; --err-bd: #FECACA; --err-ink: #991B1B;
+    --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", sans-serif;
     background: var(--bg); color: var(--ink); line-height: 1.55; min-height: 100dvh;
-    padding: max(14px, env(safe-area-inset-top)) 14px max(24px, env(safe-area-inset-bottom));
+    -webkit-font-smoothing: antialiased;
+    padding: max(20px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
   }
-  .wrap { max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .wrap { max-width: 430px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
   .hero {
-    background: var(--navy); color: #fff; border-radius: 18px; padding: 16px;
-    display: flex; flex-direction: column; gap: 6px;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+    padding: 8px 2px 4px;
   }
-  .hero h1 { font-size: 18px; font-weight: 900; }
-  .hero p { font-size: 12.5px; color: #CBD5E1; }
+  .hero-badge {
+    width: 44px; height: 44px; border-radius: 13px; background: #0F172A; color: #FFFFFF;
+    display: grid; place-items: center;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+  }
+  .hero h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; }
+  .hero p { font-size: 14px; color: var(--muted); line-height: 1.55; }
   .card {
-    background: var(--card); border: 1.5px solid var(--line); border-radius: 16px;
-    padding: 14px; display: flex; flex-direction: column; gap: 8px;
+    background: var(--card); border: 0.5px solid var(--line); border-radius: 18px;
+    padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    box-shadow: var(--shadow);
   }
-  .card.warn { background: var(--brick-bg); border-color: var(--brick-bd); color: #9A3412; font-size: 12.5px; }
-  .card.ok { background: var(--pine-bg); border-color: var(--pine-bd); color: var(--pine); }
-  .step-tag {
-    display: inline-block; width: fit-content; font-size: 11px; font-weight: 900;
-    background: #E2E8F0; color: var(--navy); padding: 2px 8px; border-radius: 999px;
+  .card.warn { background: var(--err-bg); border-color: var(--err-bd); color: var(--err-ink); font-size: 13px; box-shadow: none; }
+  .card.ok { background: var(--accent-bg); border-color: var(--accent-bd); color: #065F46; box-shadow: none; }
+  .step-head { display: flex; align-items: center; gap: 10px; }
+  .step-num {
+    width: 24px; height: 24px; border-radius: 999px; background: #0F172A; color: #FFFFFF;
+    display: grid; place-items: center; font-size: 12px; font-weight: 700; flex-shrink: 0;
   }
-  h2 { font-size: 15px; font-weight: 900; }
-  ol { padding-left: 18px; font-size: 13px; color: var(--ink-2); display: flex; flex-direction: column; gap: 5px; }
+  h2 { font-size: 15.5px; font-weight: 700; letter-spacing: -0.015em; }
+  .desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  ol {
+    padding-left: 18px; font-size: 13.5px; color: var(--ink-2);
+    display: flex; flex-direction: column; gap: 7px; line-height: 1.5;
+  }
+  code {
+    background: rgba(15, 23, 42, 0.06); padding: 1px 5px; border-radius: 5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+  }
   .btn {
-    display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
-    text-decoration: none; border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: 900;
-    border: 1px solid var(--line); cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%;
+    height: 44px; text-decoration: none; border-radius: 12px; padding: 0 14px;
+    font-size: 14.5px; font-weight: 600; border: 0.5px solid var(--line);
+    cursor: pointer; transition: transform .12s ease, opacity .12s ease;
   }
-  .btn-primary { background: var(--navy); color: #fff; border-color: var(--navy); }
-  .btn-pine { background: var(--pine); color: #fff; border-color: var(--pine); }
-  .btn-soft { background: #FAF7F1; color: var(--ink); font-size: 12.5px; padding: 9px 12px; }
-  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; font-size: 12px; }
-  details { border-top: 1px dashed var(--line); padding-top: 8px; font-size: 12.5px; color: var(--ink-2); }
-  summary { cursor: pointer; font-weight: 800; color: var(--navy); }
+  .btn:active { transform: scale(0.975); }
+  .btn-primary { background: #0F172A; color: #FFFFFF; border-color: #0F172A; }
+  .btn-emerald { background: var(--accent); color: #FFFFFF; border-color: var(--accent); }
+  .btn-soft { background: #F1F3F6; color: var(--ink-2); font-size: 13px; height: 40px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; font-size: 11.5px; }
+  details { border-top: 0.5px solid var(--line); padding-top: 10px; font-size: 13px; color: var(--ink-2); }
+  summary { cursor: pointer; font-weight: 600; color: var(--ink); list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "›"; color: var(--muted); font-size: 16px; transition: transform .15s ease; }
+  details[open] summary::after { transform: rotate(90deg); }
   .tip {
-    background: var(--gold-bg); border: 1px solid var(--gold-bd); color: #78350F;
-    border-radius: 12px; padding: 10px 12px; font-size: 12px;
+    background: var(--warn-bg); border: 0.5px solid var(--warn-bd); color: var(--warn-ink);
+    border-radius: 12px; padding: 10px 12px; font-size: 12.5px; line-height: 1.5;
   }
   .hidden { display: none !important; }
 </style>
@@ -57,62 +80,68 @@
 <body>
   <div class="wrap">
     <header class="hero">
-      <h1>🔒 20 秒启用本机 HTTPS</h1>
-      <p>一次信任本机私有根证书，永久解锁手机 <strong>Service Worker 离线秒开（Mac 关机可用）</strong> 与 <strong>60s 网页真麦克风录音</strong>。不依赖 Tailscale，不经过任何第三方云。</p>
+      <div class="hero-badge" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="11" width="16" height="10" rx="3"/>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+        </svg>
+      </div>
+      <h1>20 秒启用本机 HTTPS</h1>
+      <p>信任一次你 Mac 生成的私有根证书，永久解锁手机 <strong>离线秒开（Mac 关机可用）</strong> 与 <strong>60s 网页录音</strong>。不经过任何第三方云。</p>
     </header>
 
     <div id="warn-box" class="card warn hidden">
-      <strong>⚠️ 当前服务未开启 HTTPS 监听</strong>
+      <strong>当前服务未开启 HTTPS 监听</strong>
       <div class="mono">python3 server.py --lan --https --port 8788 --https-port 8443</div>
     </div>
 
     <div id="already-ok" class="card ok hidden">
-      <strong>✅ 当前页面已处于 HTTPS 安全上下文</strong>
-      <span style="font-size:12.5px;">Service Worker 与网页麦克风权限均已解锁。</span>
-      <a class="btn btn-pine" href="/m">直接进入手机专版 (/m)</a>
+      <strong style="font-size:14.5px;">当前已处于 HTTPS 安全上下文</strong>
+      <span style="font-size:13px;">离线启动与网页麦克风权限均已就绪。</span>
+      <a class="btn btn-emerald" href="/m">进入手机专版</a>
     </div>
 
     <section class="card">
-      <span class="step-tag">第 1 步</span>
-      <h2>下载本机 Root CA 证书</h2>
-      <p style="font-size:12.5px;color:var(--muted);">该证书由你自己的 Mac 本地生成（私钥仅存 <code>private/certs/</code>，绝不上 Git / 云端）。</p>
-      <a class="btn btn-primary" href="/ca.crt" download="SuperInterviewer-Local-CA.crt">⬇️ 下载 Root CA 证书 (.crt)</a>
+      <div class="step-head"><span class="step-num">1</span><h2>下载本机 Root CA 证书</h2></div>
+      <p class="desc">私钥仅保存在你的 Mac 本地 <code>private/certs/</code>，绝不上 Git 或云端。</p>
+      <a class="btn btn-primary" href="/ca.crt" download="SuperInterviewer-Local-CA.crt">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        下载 Root CA 证书
+      </a>
     </section>
 
     <section class="card">
-      <span class="step-tag">第 2 步</span>
-      <h2>在手机里信任证书（仅需做这一次）</h2>
+      <div class="step-head"><span class="step-num">2</span><h2>在手机里信任一次</h2></div>
       <ol>
-        <li><strong>iPhone / iPad：</strong>点上面按钮弹出「此网站正尝试下载配置描述文件」→ 点 <strong>允许</strong>。</li>
-        <li>打开系统 <strong>设置</strong> → 顶部点 <strong>已下载描述文件</strong> → 右上角点 <strong>安装</strong>。</li>
-        <li>再去 <strong>设置 → 通用 → 关于本机 → 证书信任设置</strong>，把 <strong>Super Interviewer Local CA</strong> 开关打开 ✅。</li>
+        <li><strong>iPhone / iPad：</strong>弹出「下载配置描述文件」后点<strong>允许</strong>。</li>
+        <li>打开 <strong>设置</strong> → 顶部 <strong>已下载描述文件</strong> → 右上角<strong>安装</strong>。</li>
+        <li>打开 <strong>设置 → 通用 → 关于本机 → 证书信任设置</strong>，开启 <strong>Super Interviewer Local CA</strong>。</li>
       </ol>
       <details>
         <summary>安卓 Chrome 安装步骤</summary>
-        <ol style="margin-top:6px;">
-          <li>下载完成后，打开系统 <strong>设置 → 安全 → 更多安全设置 → 加密与凭据 → 安装证书 → CA 证书</strong>。</li>
-          <li>选中刚下载的 <code>SuperInterviewer-Local-CA.crt</code> 确认安装即可。</li>
+        <ol style="margin-top:8px;">
+          <li>进入系统 <strong>设置 → 安全 → 加密与凭据 → 安装证书 → CA 证书</strong>。</li>
+          <li>选中下载的 <code>SuperInterviewer-Local-CA.crt</code> 确认安装。</li>
         </ol>
       </details>
       <details>
         <summary>Mac 本机信任步骤（可选）</summary>
-        <ol style="margin-top:6px;">
-          <li>双击下载的 <code>.crt</code> 打开「钥匙串访问」，搜索 <strong>Super Interviewer Local CA</strong>。</li>
-          <li>右键「显示简介」→「信任」→「使用此证书时」改为 <strong>始终信任</strong>。</li>
+        <ol style="margin-top:8px;">
+          <li>双击 <code>.crt</code> 打开「钥匙串访问」，搜索 <strong>Super Interviewer Local CA</strong>。</li>
+          <li>打开简介 →「信任」→ 设为<strong>始终信任</strong>。</li>
         </ol>
       </details>
     </section>
 
     <section class="card">
-      <span class="step-tag">第 3 步</span>
-      <h2>打开 HTTPS 手机专版并添加到主屏幕</h2>
+      <div class="step-head"><span class="step-num">3</span><h2>打开绿锁版并添加到主屏幕</h2></div>
       <div id="https-links" style="display:flex;flex-direction:column;gap:8px;">
         <div class="mono" style="color:var(--muted);">正在读取本机 HTTPS 地址...</div>
       </div>
       <div class="tip">
-        打开绿锁 HTTPS 手机专版后，在 Safari 点底部 <strong>「分享」→「添加到主屏幕」</strong>。之后哪怕 Mac 彻底关机、在地铁断网，也能从桌面图标秒开刷全量题库与急救卡！
+        打开绿锁页面后，在 Safari 点底部 <strong>分享 → 添加到主屏幕</strong>。之后 Mac 彻底关机、地铁断网也能从桌面秒开刷题。
       </div>
-      <a class="btn btn-soft" href="/m">暂不安装，先用普通 HTTP 打开 /m</a>
+      <a class="btn btn-soft" href="/m">暂不安装，先用普通 HTTP 打开</a>
     </section>
   </div>
 
@@ -127,13 +156,13 @@
     const info = await res.json();
     if (!info.https_enabled) {
       document.getElementById('warn-box').classList.remove('hidden');
-      box.innerHTML = '<div style="font-size:12.5px;color:var(--muted);">用带 <code>--https</code> 参数的命令重启 Mac 服务后刷新本页。</div>';
+      box.innerHTML = '<div class="desc">使用带 <code>--https</code> 参数的命令重启 Mac 服务后刷新本页。</div>';
       return;
     }
     const items = [];
     if (info.https_mdns_url) {
       const url = info.https_mdns_url + '/m';
-      items.push(`<a class="btn btn-pine" href="${url}">🔒 打开 HTTPS 手机专版（推荐）</a><div class="mono" style="text-align:center;color:var(--muted);">${url}</div>`);
+      items.push(`<a class="btn btn-emerald" href="${url}">打开 HTTPS 手机专版</a><div class="mono" style="text-align:center;color:var(--muted);">${url}</div>`);
     }
     (info.https_lan_urls || []).forEach(u => {
       const url = u + '/m';
@@ -141,7 +170,7 @@
     });
     box.innerHTML = items.join('');
   } catch (err) {
-    box.innerHTML = '<div style="font-size:12.5px;color:#9A3412;">读取服务地址失败，请确认 Mac 服务正在运行。</div>';
+    box.innerHTML = '<div class="desc" style="color:#991B1B;">读取服务地址失败，请确认 Mac 服务正在运行。</div>';
   }
 })();
 </script>

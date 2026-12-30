@@ -1,4 +1,4 @@
-const CACHE_NAME = 'si-shell-v051';
+const CACHE_NAME = 'si-shell-v052';
 const SHELL_ASSETS = [
   '/',
   '/m',
