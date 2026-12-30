@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Super Interviewer V0.3 · 本地优先苏格拉底面试训练舱</title>
+<title>Super Interviewer V0.4 · 全周期极简面试训练舱</title>
 <style>
   :root {
     --bg: #F4EFE4;
@@ -243,6 +243,21 @@
   .branch-group > summary { cursor: pointer; font-size: 11.5px; font-weight: 800; color: var(--muted); padding: 3px 2px; list-style: none; }
   .branch-group > summary:hover { color: var(--navy); }
   .manual-pre { font-size: 12px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px; max-height: 66vh; overflow-y: auto; color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  body.exam-active .studio { grid-template-columns: minmax(320px, 820px); justify-content: center; }
+  body.exam-active .studio > aside.panel { display: none !important; }
+  body.exam-active #rubric-bar, body.exam-active #anchors-row, body.exam-active #subq-bar,
+  body.exam-active #btn-reveal, body.exam-active #btn-backfill, body.exam-active #btn-oral { display: none !important; }
+  .exam-timer-pill { font-size: 12px; font-weight: 900; padding: 3px 9px; border-radius: 999px; background: var(--navy); color: #FDE68A; font-family: ui-monospace, SFMono-Regular, monospace; }
+  .verdict-card { background: #111827; color: #F8FAFC; border: 2px solid #0F172A; border-radius: 14px; padding: 15px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .verdict-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid rgba(255,255,255,0.14); padding-bottom: 9px; }
+  .verdict-stamp { font-size: 18px; font-weight: 900; letter-spacing: 0.04em; padding: 3px 11px; border-radius: 8px; border: 2px solid currentColor; }
+  .vs-hire { color: #34D399; } .vs-weak { color: #FBBF24; } .vs-no { color: #F87171; }
+  .verdict-list { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: #E2E8F0; }
+  .rx-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .cheat-sec { background: var(--bg-soft); border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; }
+  .cheat-sec h4 { font-size: 12.5px; font-weight: 900; color: var(--navy); }
+  .cheat-metrics { display: flex; flex-wrap: wrap; gap: 5px; }
+  .md-out { font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; background: #0F172A; color: #E2E8F0; padding: 9px 11px; border-radius: 9px; max-height: 190px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .toast { position: fixed; bottom: 18px; right: 18px; background: var(--navy); color: #fff; padding: 9px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .18s; z-index: 60; }
   .toast.show { opacity: 1; }
 
@@ -267,8 +282,8 @@
     <div class="brand">
       <div class="brand-logo">SI</div>
       <div>
-        <h1>Super Interviewer V0.3</h1>
-        <span class="brand-sub">证据缺口审计 (Claim-Evidence-Gap) · ⚡ 闪电摸底免修 · 实时读源码锻造答案</span>
+        <h1>Super Interviewer V0.4</h1>
+        <span class="brand-sub">证据审计 · ⚡ 闪电摸底 · 🥊 30m 盲测 · 🎖️ 战功/复盘蓄水池</span>
       </div>
     </div>
     <div class="top-controls">
@@ -276,12 +291,15 @@
       <select id="ws-select" class="top-select" title="切换工作区"></select>
       <select id="persona-select" class="top-select" title="切换面试官人格透镜"></select>
       <select id="provider-select" class="top-select" title="切换订阅模型通道"></select>
-      <button id="btn-ping" class="top-btn ping" type="button">⚡ 验活</button>
+      <button id="btn-ping" class="top-btn ping" type="button" title="验活当前模型通道">⚡</button>
+      <button id="btn-lang" class="top-btn" type="button" title="切换中文 / Simple English 外企口语档">🇨🇳 中文</button>
       <button id="btn-diag" class="top-btn pine" type="button" title="跳到下一个未摸底战区，一击答透免修直通 Lv.4">⚡ 闪电摸底</button>
-      <button id="btn-bank" class="top-btn" type="button">📚 题库</button>
-      <button id="btn-scout" class="top-btn accent" type="button">🚀 冷启动建库</button>
-      <button id="btn-mobile" class="top-btn" type="button" title="查看同一 Wi-Fi 手机访问地址">📱 手机</button>
-      <button id="btn-config" class="top-btn" type="button">⚙</button>
+      <button id="btn-exam" class="top-btn accent" type="button" title="收起侧栏开启 30 分钟全真盲盒模考">🥊 30m 盲测</button>
+      <button id="btn-cheat" class="top-btn" type="button" title="考前 15 分钟一页纸死穴急救卡">📄 急救卡</button>
+      <button id="btn-scout" class="top-btn" type="button" title="面后 3m 复盘 / 项目战功随手记 / 冷启动建库">➕ 复盘·战功·建库</button>
+      <button id="btn-bank" class="top-btn" type="button" title="SQLite 母题库">📚</button>
+      <button id="btn-mobile" class="top-btn" type="button" title="手机同一 Wi-Fi 访问地址">📱</button>
+      <button id="btn-config" class="top-btn" type="button" title="Ollama/API 设置">⚙</button>
     </div>
   </header>
 
@@ -299,7 +317,10 @@
           <h2 id="active-title">请选择左侧关卡开练</h2>
           <span id="active-meta" class="panel-sub"></span>
         </div>
-        <div style="display:flex;gap:5px;align-items:center;">
+        <div id="desk-pills" style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+          <span id="exam-timer-pill" class="exam-timer-pill hidden">30:00</span>
+          <button id="btn-exam-finish" class="btn btn-sm btn-primary hidden" type="button">🏁 提前交卷</button>
+          <button id="btn-exam-exit" class="btn btn-sm hidden" type="button">退出模考</button>
           <span id="zone-pill" class="mini-badge mb-muted">🟢 实绩</span>
           <span id="stuck-pill" class="mini-badge mb-muted">连卡 0/3</span>
         </div>
@@ -351,45 +372,110 @@
     </aside>
   </main>
 
-  <!-- V0.3 Claim-Evidence-Gap 冷启动建库向导 -->
+  <!-- 统一 3 合 1 弹窗：面后 3m 复盘 / 项目战功随手记 / V0.3 冷启动建库 -->
   <div id="scout-modal" class="modal-mask hidden">
     <div class="modal">
       <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3>🚀 V0.3 冷启动建库（Claim–Evidence–Gap 审计）</h3>
+        <h3>➕ 复盘 · 战功蓄水 · 冷启动建库</h3>
         <button class="btn" type="button" onclick="closeModals()">关闭</button>
       </div>
-      <p style="font-size:12px;color:var(--muted);">不再预生成 200 道废题和 AI 公文稿：直接对撞「简历主张 vs 本地源码方法体/坏味道 vs 目标 JD」，15 秒拆出 <strong>5–8 个攻防战区</strong>（🟢 实绩验真 / 🟡 +1级缺口 / 🔴 穿帮雷区），自动创建独立 <code>private/</code> 实战库（零污染开源示例库），答 1 轮再基于你的原话实时锻造 30 秒人话版。</p>
-      <div class="field">
-        <label>新实战库名称（可选，留空按推断赛道命名）</label>
-        <input id="sc-title" type="text" placeholder="例如：高并发电商后端冲刺 / AI Agent 架构">
+      <div class="tabs" style="border:1px solid var(--line);border-radius:10px;padding:4px;">
+        <button id="mtab-debrief" class="tab-btn active" type="button">🩹 面后 3m 复盘</button>
+        <button id="mtab-brag" class="tab-btn" type="button">🎖️ 项目战功随手记</button>
+        <button id="mtab-cold" class="tab-btn" type="button">🚀 冷启动建库</button>
       </div>
-      <div class="field">
-        <label>本地 Git 仓库或项目路径（绑定后过招时实时只读提取真实方法体源码）</label>
-        <input id="sc-repo" type="text" placeholder="例如：/path/to/your-project">
-      </div>
-      <div class="field">
-        <label>简历核心主张（粘贴 3–12 行）</label>
-        <textarea id="sc-resume" placeholder="粘贴你负责过的模块、业务指标或技术栈..."></textarea>
-      </div>
-      <div class="field">
-        <label>目标岗位 JD（可选，用于对撞缺口）</label>
-        <textarea id="sc-jd" style="min-height:60px;" placeholder="可选粘贴目标岗位要求..."></textarea>
-      </div>
-      <details style="font-size:12px;color:var(--ink-2);">
-        <summary style="cursor:pointer;font-weight:800;color:var(--navy);">📥 可选：挂载你之前和 ChatGPT/Claude 聊过的 Markdown 面经笔记</summary>
-        <div class="field" style="margin-top:6px;">
-          <textarea id="sc-notes" style="min-height:72px;" placeholder="直接粘贴含 ### Q1 ... 的 Markdown 复盘笔记，自动解析挂载到新战区..."></textarea>
+
+      <!-- Tab 1: Post-Interview 3m Debrief -->
+      <div id="mpane-debrief" class="stack">
+        <p style="font-size:12px;color:var(--muted);">刚真机面完立刻趁热倒进来（30 秒语音或打字）：自动关联你的本地代码、锻造下次怎么接的 30 秒补救人话版，标星入 SQLite 并置顶进明天 <strong>🔥 回马枪</strong>。</p>
+        <div class="field">
+          <label>公司 / 轮次标签</label>
+          <input id="db-company" type="text" placeholder="例如：某外企一面 / 跨境电商技术终面">
         </div>
-      </details>
-      <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;">
-        <label style="display:flex;align-items:center;gap:6px;font-weight:700;"><input type="checkbox" id="sc-new-ws" checked> 创建全新独立 private/ 实战库（不覆盖现有库与 Demo）</label>
-        <label style="display:flex;align-items:center;gap:6px;font-weight:700;"><input type="checkbox" id="sc-web" checked> 启用订阅 CLI 联网补充行业深水真题</label>
+        <div class="field">
+          <label>刚才哪道题没接好、面试官怎么追问的？（每行一题或整段语音口述）</label>
+          <textarea id="db-text" style="min-height:105px;" placeholder="例如：问我 Redis 扣库存成功 MySQL 回滚怎么修，我当时没讲出状态机阶段和定时对账..."></textarea>
+        </div>
+        <button id="btn-db-submit" class="btn btn-primary" type="button">🔥 锻造补救话术并置顶回马枪</button>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button id="btn-sc-preview" class="btn" type="button">第 1 步：预览行业 &amp; 源码坏味道</button>
-        <button id="btn-sc-run" class="btn btn-primary" type="button">第 2 步：对撞建库并进入闪电摸底</button>
+
+      <!-- Tab 2: Year-Round Brag Doc Harvester -->
+      <div id="mpane-brag" class="stack hidden">
+        <p style="font-size:12px;color:var(--muted);">平时每修完大坑/发完版本就随手存一笔：抓真实 Git diff + 你 30 秒口述，冻成带代码行号的未来面试战区卡，并生成 Obsidian Markdown（告别两年后靠回忆考古）。</p>
+        <div class="field">
+          <label>本地 Git 仓库路径</label>
+          <div style="display:flex;gap:6px;">
+            <input id="br-repo" type="text" style="flex:1;" placeholder="例如：/path/to/your-project">
+            <button id="btn-br-git" class="btn" type="button">🔍 读最近提交</button>
+          </div>
+        </div>
+        <div id="br-commit-wrap" class="field hidden">
+          <label>选择本次代表提交（自动跳过 .env/私钥）</label>
+          <select id="br-commit"></select>
+          <pre id="br-diff" class="code-ev-pre" style="background:#0F172A;border-radius:8px;max-height:110px;"></pre>
+        </div>
+        <div class="field">
+          <label>30 秒战功口述（当时啥现象 / 排除了什么 / 指标动了多少）</label>
+          <textarea id="br-story" style="min-height:92px;" placeholder="例如：首页图片太慢用 HAR 抓到首屏 24MB，改同步生成 WebP，对账 3011 张零缺失..."></textarea>
+        </div>
+        <button id="btn-br-submit" class="btn btn-pine" type="button">🎖️ 冻结为未来面试战区 &amp; 生成 Obsidian 卡</button>
+        <div id="br-out" class="stack hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;"><span class="panel-sub">Obsidian Markdown 战功卡（可直接归档大脑）</span><button class="btn btn-sm" type="button" id="btn-br-copy">📋 复制 MD</button></div>
+          <pre id="br-md" class="md-out"></pre>
+        </div>
       </div>
-      <div id="sc-preview-out" class="stack hidden"></div>
+
+      <!-- Tab 3: V0.3 Claim-Evidence-Gap Cold-Start -->
+      <div id="mpane-cold" class="stack hidden">
+        <p style="font-size:12px;color:var(--muted);">对撞「简历主张 vs 本地源码方法体/坏味道 vs 目标 JD」，15 秒拆出 <strong>5–8 个攻防战区</strong>（🟢 实绩验真 / 🟡 +1级缺口 / 🔴 穿帮雷区），自动建独立 <code>private/</code> 库（零污染示例库）。</p>
+        <div class="field">
+          <label>新实战库名称（可选，留空按推断赛道命名）</label>
+          <input id="sc-title" type="text" placeholder="例如：高并发电商后端冲刺 / AI Agent 架构">
+        </div>
+        <div class="field">
+          <label>本地 Git 仓库或项目路径（绑定后过招时实时只读提取真实方法体源码）</label>
+          <input id="sc-repo" type="text" placeholder="例如：/path/to/your-project">
+        </div>
+        <div class="field">
+          <label>简历核心主张（粘贴 3–12 行）</label>
+          <textarea id="sc-resume" placeholder="粘贴你负责过的模块、业务指标或技术栈..."></textarea>
+        </div>
+        <div class="field">
+          <label>目标岗位 JD（可选，用于对撞缺口）</label>
+          <textarea id="sc-jd" style="min-height:60px;" placeholder="可选粘贴目标岗位要求..."></textarea>
+        </div>
+        <details style="font-size:12px;color:var(--ink-2);">
+          <summary style="cursor:pointer;font-weight:800;color:var(--navy);">📥 可选：挂载你之前和 ChatGPT/Claude 聊过的 Markdown 面经笔记</summary>
+          <div class="field" style="margin-top:6px;">
+            <textarea id="sc-notes" style="min-height:72px;" placeholder="直接粘贴含 ### Q1 ... 的 Markdown 复盘笔记，自动解析挂载到新战区..."></textarea>
+          </div>
+        </details>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;">
+          <label style="display:flex;align-items:center;gap:6px;font-weight:700;"><input type="checkbox" id="sc-new-ws" checked> 创建全新独立 private/ 实战库（不覆盖现有库与 Demo）</label>
+          <label style="display:flex;align-items:center;gap:6px;font-weight:700;"><input type="checkbox" id="sc-web" checked> 启用订阅 CLI 联网补充行业深水真题</label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btn-sc-preview" class="btn" type="button">第 1 步：预览行业 &amp; 源码坏味道</button>
+          <button id="btn-sc-run" class="btn btn-primary" type="button">第 2 步：对撞建库并进入闪电摸底</button>
+        </div>
+        <div id="sc-preview-out" class="stack hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 考前 15 分钟一页纸死穴急救卡 -->
+  <div id="cheat-modal" class="modal-mask hidden">
+    <div class="modal" style="max-width:740px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <h3>📄 考前 15 分钟一页纸死穴急救卡</h3>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm" type="button" id="btn-cheat-copy">📋 复制 Obsidian MD</button>
+          <button class="btn btn-sm btn-pine" type="button" id="btn-cheat-dl">⬇️ 下载 .md</button>
+          <button class="btn btn-sm" type="button" onclick="closeModals()">关闭</button>
+        </div>
+      </div>
+      <div id="cheat-meta" class="panel-sub">零模型等待 · 毫秒级实时汇聚</div>
+      <div id="cheat-body" class="stack"></div>
     </div>
   </div>
 
@@ -481,7 +567,8 @@ const state = {
   personas: [], personaId: 'architect',
   providers: [], providerId: 'mock',
   activeNodeId: '', renderedSandboxNodeId: '', sandboxPromptSeed: '',
-  showSubqDrawer: false, showRefDrawer: false,
+  showSubqDrawer: false, showRefDrawer: false, lang: 'zh',
+  exam: null, examTimer: null, examRemainSec: 1800, cheatMd: '', bragMd: '',
   busy: false, recorder: null, recChunks: [], recTimer: null, recRemain: 60, recognition: null, timerOnly: false,
 };
 
@@ -578,18 +665,18 @@ function renderTree() {
   const today = new Date().toISOString().slice(0, 10);
   let html = '';
   for (const [code, label] of groups) {
-    const list = nodes.filter(n => n.track === code);
+    const list = nodes.filter(n => n.track === code).sort((a, b) => (b.pinned_review ? 1 : 0) - (a.pinned_review ? 1 : 0));
     if (!list.length) continue;
     html += `<div class="track-label">${esc(label)}</div>`;
     for (const n of list) {
       const lvl = n.level || 0;
-      const due = n.next_review_at && n.next_review_at <= today;
+      const due = n.pinned_review || (n.next_review_at && n.next_review_at <= today);
       const z = ZONE_BADGES[n.tier_zone] || ZONE_BADGES.grounded;
       const sqs = n.sub_questions || [];
       const coreSqs = sqs.filter(q => q.is_core);
       const coreDone = coreSqs.filter(q => q.practiced).length;
       const sqTag = coreSqs.length ? `<span class="mono" style="font-size:10px;color:var(--muted);margin-left:auto;">母题 ${coreDone}/${coreSqs.length}</span>` : (sqs.length ? `<span class="mono" style="font-size:10px;color:var(--muted);margin-left:auto;">${sqs.filter(q => q.practiced).length}/${sqs.length}题</span>` : '');
-      const badge = lvl >= 4 ? '<span class="mini-badge mb-pine">✓ 可上场</span>' : (due ? '<span class="mini-badge mb-brick">回马枪</span>' : `<span class="mini-badge ${z.cls}">${n.tier_zone === 'stretch_plus_one' ? '+1级' : (n.tier_zone === 'defensibility_risk' ? '雷区' : 'Lv.' + lvl)}</span>`);
+      const badge = n.pinned_review ? '<span class="mini-badge mb-brick">🔥 回马枪</span>' : (lvl >= 4 ? '<span class="mini-badge mb-pine">✓ 可上场</span>' : (due ? '<span class="mini-badge mb-brick">回马枪</span>' : `<span class="mini-badge ${z.cls}">${n.tier_zone === 'stretch_plus_one' ? '+1级' : (n.tier_zone === 'defensibility_risk' ? '雷区' : 'Lv.' + lvl)}</span>`));
       const segs = Array.from({ length: 5 }, (_, i) => `<span class="seg ${i < lvl ? (lvl >= 4 ? 'on pine' : 'on') : ''}"></span>`).join('');
       html += `<button class="node-item ${n.id === state.activeNodeId ? 'active' : ''} ${lvl >= 4 ? 'ready' : ''}" type="button" data-node="${esc(n.id)}"><div class="node-row"><span class="node-id">${esc(n.id)}</span>${sqTag}${badge}</div><div class="node-title">${esc(n.title)}</div><div class="meter">${segs}</div></button>`;
     }
@@ -607,6 +694,12 @@ function renderTree() {
 }
 
 function renderDesk() {
+  if (state.exam) { renderExamDesk(); return; }
+  $('exam-timer-pill').classList.add('hidden');
+  $('btn-exam-finish').classList.add('hidden');
+  $('btn-exam-exit').classList.add('hidden');
+  $('zone-pill').classList.remove('hidden');
+  $('stuck-pill').classList.remove('hidden');
   const n = activeNode();
   if (!n) { $('active-title').textContent = '暂无可用关卡'; return; }
   const lvl = n.level || 0;
@@ -987,8 +1080,96 @@ function renderDiffAndSpots() {
   $('spot-list').innerHTML = spots.length ? [...spots].reverse().slice(0, 12).map(s => `<div class="spot-item"><span class="node-id">${esc(s.node)}</span><span style="flex:1;">${esc(s.text)}</span></div>`).join('') : '<div style="font-size:12px;color:var(--muted);">暂无卡壳记录。</div>';
 }
 
-/* ==== Submit Turn ==== */
+/* ==== 30m Blind Mock Exam ==== */
+function fmtMMSS(sec) {
+  const s = Math.max(0, sec | 0);
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+function renderExamDesk() {
+  const ex = state.exam; if (!ex) return;
+  document.body.classList.add('exam-active');
+  $('zone-pill').classList.add('hidden');
+  $('stuck-pill').classList.add('hidden');
+  $('exam-timer-pill').classList.remove('hidden');
+  $('exam-timer-pill').textContent = `⏱ ${fmtMMSS(state.examRemainSec)}`;
+  $('btn-exam-exit').classList.remove('hidden');
+  $('btn-exam-finish').classList.toggle('hidden', ex.status === 'finished');
+  $('active-title').textContent = ex.lang === 'en' ? '🥊 30m Blind Mock Interview (EN)' : '🥊 30 分钟全真盲盒模考';
+  const doneTurns = (ex.records || []).length;
+  $('active-meta').textContent = ex.status === 'finished' ? `已交卷判分 · 共 ${doneTurns} 轮` : `盲考进行中 · 第 ${Math.min(doneTurns + 1, ex.max_turns)}/${ex.max_turns} 轮（不亮题签 · 会跨模块打断）`;
+
+  let feed = (ex.turns || []).map(t => t.role === 'user'
+    ? `<div class="bubble user"><div class="bubble-meta"><span>我</span></div><div class="bubble-body">${esc(t.text)}</div></div>`
+    : `<div class="bubble interviewer"><div class="bubble-meta"><span>🥊 盲测面试官</span></div><div class="bubble-body">${esc(t.text)}</div></div>`).join('');
+
+  if (ex.status === 'finished' && ex.verdict) {
+    const v = ex.verdict;
+    const cls = v.decision.includes('Strong') || v.decision === 'Hire' ? 'vs-hire' : (v.decision.includes('Weak') ? 'vs-weak' : 'vs-no');
+    const rx = (v.prescription_node_ids || []).map(nid => `<button class="btn btn-sm btn-gold" type="button" onclick="jumpFromExam('${esc(nid)}')">🎯 去补短板 [${esc(nid)}]</button>`).join('');
+    feed += `<div class="verdict-card">
+      <div class="verdict-head"><span class="verdict-stamp ${cls}">${esc(v.decision)}</span><span class="mono" style="font-size:18px;font-weight:900;">${v.overall_score}/100</span></div>
+      <div style="font-size:12.5px;color:#CBD5E1;">${esc(v.summary)}</div>
+      <div><strong style="font-size:12px;color:#6EE7B7;">✅ 立住资深感的加分点</strong><ul class="verdict-list">${(v.hire_signals || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li>无</li>'}</ul></div>
+      <div><strong style="font-size:12px;color:#FCA5A5;">🩸 导致掉档的致命破绽</strong><ul class="verdict-list">${(v.kill_shots || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li>无明显硬伤</li>'}</ul></div>
+      <div class="rx-row">${rx}</div>
+    </div>`;
+  }
+  if (state.busy) feed += `<div class="loading-tip">盲测面试官正在判卷并决定打断追问还是跨模块跳题...</div>`;
+  $('chat-feed').innerHTML = feed;
+  $('chat-feed').scrollTop = $('chat-feed').scrollHeight;
+}
+window.jumpFromExam = (nid) => { exitExam(); state.activeNodeId = nid; renderAll(); toast(`已切到短板战区 [${nid}]`); };
+async function startExam() {
+  try {
+    toast('正在抽题开启 30 分钟全真盲盒模考...');
+    const res = await api('/api/exam/start', { method: 'POST', body: JSON.stringify({ workspace_id: state.workspaceId, duration_min: 30, lang: state.lang, persona: state.personaId }) });
+    state.exam = res.exam;
+    state.examRemainSec = res.exam.duration_sec || 1800;
+    clearInterval(state.examTimer);
+    state.examTimer = setInterval(() => {
+      if (!state.exam || state.exam.status === 'finished') { clearInterval(state.examTimer); return; }
+      state.examRemainSec -= 1;
+      $('exam-timer-pill').textContent = `⏱ ${fmtMMSS(state.examRemainSec)}`;
+      if (state.examRemainSec <= 0) finishExam();
+    }, 1000);
+    renderExamDesk();
+    $('answer-input').focus();
+  } catch (err) { toast(`开启模考失败：${err.message}`); }
+}
+async function finishExam() {
+  if (!state.exam || state.busy) return;
+  state.busy = true; renderExamDesk();
+  try {
+    const res = await api('/api/exam/finish', { method: 'POST', body: JSON.stringify({ workspace_id: state.workspaceId, exam_id: state.exam.exam_id, provider_id: state.providerId }) });
+    state.exam = res.exam;
+    clearInterval(state.examTimer);
+    toast(`判决已出：${res.exam.verdict?.decision} (${res.exam.verdict?.overall_score}/100)`);
+  } catch (err) { toast(`交卷失败：${err.message}`); }
+  finally { state.busy = false; renderExamDesk(); }
+}
+function exitExam() {
+  clearInterval(state.examTimer);
+  state.examTimer = null;
+  state.exam = null;
+  document.body.classList.remove('exam-active');
+  renderAll();
+}
+
+/* ==== Submit Turn (routes to Blind Exam when active) ==== */
 async function submitTurn({ explicitReveal = false, isOralFinal = false, teachBackfill = false } = {}) {
+  if (state.exam && state.exam.status === 'active') {
+    const ans = $('answer-input').value.trim();
+    if (!ans || state.busy) { if (!ans) toast('请先回答盲测问题'); return; }
+    state.busy = true; renderExamDesk();
+    try {
+      const res = await api('/api/exam/turn', { method: 'POST', body: JSON.stringify({ workspace_id: state.workspaceId, exam_id: state.exam.exam_id, answer: ans, provider_id: state.providerId }) });
+      state.exam = res.exam;
+      $('answer-input').value = '';
+      if (res.exam.status === 'finished') { clearInterval(state.examTimer); toast(`盲测结束：${res.exam.verdict?.decision} (${res.exam.verdict?.overall_score}/100)`); }
+    } catch (err) { toast(`盲测报错：${err.message}`); }
+    finally { state.busy = false; renderExamDesk(); }
+    return;
+  }
   const n = activeNode(); if (!n || state.busy) return;
   const p = state.providers.find(x => x.id === state.providerId);
   if (p && !p.available) { updateProviderHint(); toast('当前通道未安装'); return; }
@@ -1004,6 +1185,7 @@ async function submitTurn({ explicitReveal = false, isOralFinal = false, teachBa
         workspace_id: state.workspaceId, node_id: n.id, answer,
         sub_qid: activeSq?.qid || '',
         provider_id: state.providerId, persona: state.personaId,
+        lang: state.lang,
         explicit_reveal: explicitReveal, is_oral_final: isOralFinal, teach_backfill: teachBackfill,
       }),
     });
@@ -1082,7 +1264,7 @@ function startSR() { const SR = window.SpeechRecognition || window.webkitSpeechR
 function stopRecording() { clearInterval(state.recTimer); state.recTimer = null; state.timerOnly = false; if (state.recognition) { try { state.recognition.stop(); } catch (_) {} state.recognition = null; } if (state.recorder?.state === 'recording') state.recorder.stop(); $('btn-record').textContent = '🎙️ 60s 开口录音'; }
 function paintTimer() { $('timer-num').textContent = `${state.recRemain}s`; const f = $('timer-fill'); f.style.width = `${Math.max(0, (state.recRemain / 60) * 100)}%`; f.style.background = state.recRemain > 25 ? 'var(--pine)' : state.recRemain > 10 ? 'var(--gold)' : 'var(--brick)'; }
 
-function closeModals() { ['scout-modal', 'bank-modal', 'config-modal', 'manual-modal', 'mobile-modal'].forEach(id => $(id).classList.add('hidden')); }
+function closeModals() { ['scout-modal', 'bank-modal', 'config-modal', 'manual-modal', 'mobile-modal', 'cheat-modal'].forEach(id => $(id).classList.add('hidden')); }
 window.closeModals = closeModals;
 
 function setRightTab(which) {
@@ -1131,7 +1313,103 @@ $('btn-diag').addEventListener('click', () => {
   toast(`⚡ 闪电摸底 [${target.id}]：一枪答透（≥82分四灯全亮）直通 Lv.4`);
 });
 
-$('btn-scout').addEventListener('click', () => $('scout-modal').classList.remove('hidden'));
+function setModalTab(which) {
+  ['debrief', 'brag', 'cold'].forEach(t => {
+    $(`mtab-${t}`).classList.toggle('active', t === which);
+    $(`mpane-${t}`).classList.toggle('hidden', t !== which);
+  });
+}
+
+$('btn-lang').addEventListener('click', () => {
+  state.lang = state.lang === 'zh' ? 'en' : 'zh';
+  $('btn-lang').textContent = state.lang === 'en' ? '🌍 EN' : '🇨🇳 中文';
+  $('btn-lang').classList.toggle('pine', state.lang === 'en');
+  $('answer-input').placeholder = state.lang === 'en'
+    ? 'Simple English (or mixed ZH/EN) is fine — we will forge a crisp 30s spoken English version from your words!'
+    : '用大白话作答（触发黑话会自动追问边界；Cmd/Ctrl + Enter 发送）';
+  toast(state.lang === 'en' ? '🌍 已切至 Simple English 外企技术口语档' : '🇨🇳 已切回中文实战档');
+});
+
+$('btn-exam').addEventListener('click', startExam);
+$('btn-exam-finish').addEventListener('click', finishExam);
+$('btn-exam-exit').addEventListener('click', exitExam);
+
+$('btn-cheat').addEventListener('click', async () => {
+  try {
+    const res = await api(`/api/workspace/cheatsheet?workspace_id=${encodeURIComponent(state.workspaceId)}&lang=${state.lang}`);
+    state.cheatMd = res.markdown || '';
+    $('cheat-meta').textContent = `${res.title} · 生成于 ${res.generated_at}（零模型等待）`;
+    const rls = (res.redlines || []).map(r => `<li><strong>[${esc(r.node_id)}] ${esc(r.title)}</strong>：${esc(r.safe_line || '严守实绩边界')}</li>`).join('')
+      + (res.honesty_rules || []).map(h => `<li>${esc(h)}</li>`).join('');
+    const spots = (res.pinned_remedies || []).map(p => `<li>🔥 <strong>[${esc(p.node_id)}] ${esc(p.title)}</strong>：${esc(p.line)}</li>`).join('')
+      + (res.recent_spots || []).map(s => `<li><code>[${esc(s.node)}]</code> ${esc(s.text)}</li>`).join('');
+    const metrics = (res.hard_metrics || []).map(m => `<span class="chip mono">${esc(m)}</span>`).join('');
+    const scripts = (res.power_scripts || []).map(p => `<li><strong>[${esc(p.node_id)}] ${esc(p.title)}</strong>：${esc(p.script)}</li>`).join('');
+    $('cheat-body').innerHTML = `
+      <div class="cheat-sec"><h4>一、🔴 穿帮雷区与诚实护栏（先守底线）</h4><ul class="ba-list">${rls || '<li>暂无高风险雷区</li>'}</ul></div>
+      <div class="cheat-sec"><h4>二、🔥 回马枪与近期错题</h4><ul class="ba-list">${spots || '<li>暂无近期盲区</li>'}</ul></div>
+      <div class="cheat-sec"><h4>三、🗣️ 30 秒王牌金句 &amp; 核心硬数字</h4>${metrics ? `<div class="cheat-metrics">${metrics}</div>` : ''}<ul class="ba-list">${scripts || '<li>答完 1 轮任意母题自动沉淀金句</li>'}</ul></div>`;
+    $('cheat-modal').classList.remove('hidden');
+  } catch (err) { toast(`急救卡加载失败：${err.message}`); }
+});
+$('btn-cheat-copy').addEventListener('click', () => copyText(state.cheatMd));
+$('btn-cheat-dl').addEventListener('click', () => {
+  const blob = new Blob([state.cheatMd], { type: 'text/markdown;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `cheatsheet-${state.workspaceId}.md`; a.click(); URL.revokeObjectURL(a.href);
+  toast('已下载 Obsidian Markdown 急救卡');
+});
+
+$('btn-scout').addEventListener('click', () => {
+  if (state.workspace?.repo_path && !$('br-repo').value.trim()) $('br-repo').value = state.workspace.repo_path;
+  $('scout-modal').classList.remove('hidden');
+});
+$('mtab-debrief').addEventListener('click', () => setModalTab('debrief'));
+$('mtab-brag').addEventListener('click', () => setModalTab('brag'));
+$('mtab-cold').addEventListener('click', () => setModalTab('cold'));
+
+$('btn-db-submit').addEventListener('click', async () => {
+  try {
+    toast('正在关联本地代码并锻造补救话术...');
+    const res = await api('/api/debrief/ingest', { method: 'POST', body: JSON.stringify({ workspace_id: state.workspaceId, company_tag: $('db-company').value.trim(), raw_debrief: $('db-text').value.trim(), provider_id: state.providerId, lang: state.lang }) });
+    $('db-text').value = '';
+    const wsList = await api('/api/workspaces'); state.workspaces = wsList.workspaces || [];
+    $('ws-select').innerHTML = state.workspaces.map(w => `<option value="${esc(w.id)}">${esc(w.label)}</option>`).join('');
+    state.workspaceId = res.workspace_id; $('ws-select').value = res.workspace_id;
+    state.activeNodeId = res.node.id; state.showRefDrawer = true; state.showSubqDrawer = false;
+    closeModals(); await loadWorkspace(res.workspace_id);
+    toast(`🔥 已置顶回马枪 [${res.node.id}]，补救话术已解锁！`);
+  } catch (err) { toast(`复盘导入失败：${err.message}`); }
+});
+
+$('btn-br-git').addEventListener('click', async () => {
+  try {
+    const res = await api('/api/brag/git_preview', { method: 'POST', body: JSON.stringify({ repo_path: $('br-repo').value.trim() }) });
+    $('br-commit-wrap').classList.remove('hidden');
+    $('br-commit').innerHTML = (res.commits || []).map(c => `<option value="${esc(c.hash)}">${esc(c.hash)} (${esc(c.date)}) ${esc(c.subject)}</option>`).join('') || '<option value="">无提交记录</option>';
+    $('br-diff').textContent = res.diff_excerpt || '（无 diff 摘要）';
+    toast(`已读取 ${res.commits?.length || 0} 条提交`);
+  } catch (err) { toast(`读取 Git 失败：${err.message}`); }
+});
+$('br-commit').addEventListener('change', async e => {
+  try { const res = await api('/api/brag/git_preview', { method: 'POST', body: JSON.stringify({ repo_path: $('br-repo').value.trim(), commit_ref: e.target.value }) }); $('br-diff').textContent = res.diff_excerpt || ''; } catch (_) {}
+});
+$('btn-br-submit').addEventListener('click', async () => {
+  try {
+    toast('正在冻结战功并生成 Obsidian 卡片...');
+    const res = await api('/api/brag/capture', { method: 'POST', body: JSON.stringify({ workspace_id: state.workspaceId, repo_path: $('br-repo').value.trim(), commit_ref: $('br-commit').value || '', raw_story: $('br-story').value.trim(), provider_id: state.providerId, lang: state.lang }) });
+    state.bragMd = res.obsidian_markdown || '';
+    $('br-out').classList.remove('hidden');
+    $('br-md').textContent = state.bragMd;
+    const wsList = await api('/api/workspaces'); state.workspaces = wsList.workspaces || [];
+    $('ws-select').innerHTML = state.workspaces.map(w => `<option value="${esc(w.id)}">${esc(w.label)}</option>`).join('');
+    state.workspaceId = res.workspace_id; $('ws-select').value = res.workspace_id;
+    state.activeNodeId = res.node.id;
+    await loadWorkspace(res.workspace_id);
+    toast(`🎖️ 已冻结战功 [${res.node.id}]，可点「复制 MD」存入大脑！`);
+  } catch (err) { toast(`保存战功失败：${err.message}`); }
+});
+$('btn-br-copy').addEventListener('click', () => copyText(state.bragMd));
 $('btn-sc-preview').addEventListener('click', async () => {
   try {
     const res = await api('/api/scout/preview', { method: 'POST', body: JSON.stringify({ repo_path: $('sc-repo').value.trim(), resume_text: $('sc-resume').value.trim(), jd_text: $('sc-jd').value.trim() }) });

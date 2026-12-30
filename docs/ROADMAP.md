@@ -33,7 +33,15 @@ The value of Super Interviewer is bounded directly by the **sharpness of its gen
 - [x] **Surgical Your-Voice Answer Forging** (`flaw_diagnosis` + `your_voice_oral_script` + persisted `live_code_evidence` auto-revealed after turn 1, replacing passive upfront AI essays).
 - [x] **Core/Branch Question Tiering & Closed-Book Lock** (`is_core` mother questions vs collapsed branch follow-up ammo + pre-answer lock).
 
-## V0.4 Candidate Ideas (Open for Contributors)
+## V0.4 Minimalist Full-Lifecycle Suite (Shipped!)
+
+- [x] **Year-Round Brag Milestone Harvester** (`core/lifecycle.py` + `/api/brag/git_preview`, `/api/brag/capture`) freezing Git diffs + 30s story into Attack Zones & Obsidian notes.
+- [x] **Post-Interview 3-Minute Debrief** (`core/lifecycle.py` + `/api/debrief/ingest`) pinning `🔥 回马枪` remedy nodes to the top of the skill tree & starring questions in SQLite.
+- [x] **30-Minute Blind Mock Exam** (`core/exam.py` + `/api/exam/start|turn|finish`) with distraction-free focus mode, cross-zone jumping, interruptions & `Strong Hire / Hire / Weak Hire / No Hire` verdict sheet.
+- [x] **Simple Spoken Engineering English Mode** (`🇨🇳 中文 / 🌍 EN` toggle wired across drill, mock exam, brag & debrief).
+- [x] **1-Page Pre-Interview Emergency Cheat Sheet** (`core/exam.py::build_cheatsheet` + `/api/workspace/cheatsheet`) with instant zero-LLM Obsidian Markdown export.
+
+## V0.5 Candidate Ideas (Open for Contributors)
 
 - [ ] Community-contributed domain seed packs (Frontend Performance, Go/Rust Cloud Infra, Data Engineering)
 - [ ] Optional local Whisper transcription for offline browsers lacking `webkitSpeechRecognition`

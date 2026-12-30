@@ -19,7 +19,7 @@ ROOT_DIR = Path(__file__).resolve().parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from core import db, onboarding, scout  # noqa: E402
+from core import db, exam, lifecycle, onboarding, scout  # noqa: E402
 from core.harness import list_personas, run_drill_turn  # noqa: E402
 from core.ingestor import generate_jd_sprint, ingest_local_repo  # noqa: E402
 from core.providers import ProviderError, detect_providers, ping_provider  # noqa: E402
@@ -74,7 +74,7 @@ def dispatch_api(
     body = body or {}
     try:
         if method == "GET" and path == "/api/health":
-            return HTTPStatus.OK, {"ok": True, "version": "0.3.0"}
+            return HTTPStatus.OK, {"ok": True, "version": "0.4.0"}
 
         if method == "GET" and path == "/api/lan_info":
             return HTTPStatus.OK, detect_lan_info(SERVER_HOST, SERVER_PORT)
@@ -118,8 +118,78 @@ def dispatch_api(
                 teach_backfill=bool(body.get("teach_backfill", False)),
                 persona=str(body.get("persona") or "architect"),
                 sub_qid=str(body.get("sub_qid") or ""),
+                lang=str(body.get("lang") or "zh"),
             )
             return HTTPStatus.OK, result
+
+        # V0.4 Lifecycle: Brag Harvester & Post-Interview 3m Debrief
+        if method == "POST" and path == "/api/brag/git_preview":
+            res = lifecycle.preview_recent_git(
+                repo_path=str(body.get("repo_path") or ""),
+                commit_ref=str(body.get("commit_ref") or ""),
+                limit=int(body.get("limit") or 8),
+            )
+            return HTTPStatus.OK, res
+
+        if method == "POST" and path == "/api/brag/capture":
+            res = lifecycle.capture_brag_milestone(
+                workspace_id=body.get("workspace_id"),
+                repo_path=str(body.get("repo_path") or ""),
+                commit_ref=str(body.get("commit_ref") or ""),
+                raw_story=str(body.get("raw_story") or ""),
+                provider_id=str(body.get("provider_id") or "mock"),
+                lang=str(body.get("lang") or "zh"),
+            )
+            return HTTPStatus.OK, res
+
+        if method == "POST" and path == "/api/debrief/ingest":
+            res = lifecycle.ingest_post_interview_debrief(
+                workspace_id=body.get("workspace_id"),
+                company_tag=str(body.get("company_tag") or ""),
+                raw_debrief=str(body.get("raw_debrief") or ""),
+                provider_id=str(body.get("provider_id") or "mock"),
+                lang=str(body.get("lang") or "zh"),
+            )
+            return HTTPStatus.OK, res
+
+        # V0.4 30m Blind Mock Exam & Instant 1-Page Cheat Sheet
+        if method == "POST" and path == "/api/exam/start":
+            res = exam.start_mock_exam(
+                workspace_id=body.get("workspace_id"),
+                duration_min=int(body.get("duration_min") or 30),
+                lang=str(body.get("lang") or "zh"),
+                persona=str(body.get("persona") or "architect"),
+            )
+            return HTTPStatus.OK, res
+
+        if method == "POST" and path == "/api/exam/turn":
+            exam_id = str(body.get("exam_id") or "").strip()
+            if not exam_id:
+                return HTTPStatus.BAD_REQUEST, {"error": "缺少 exam_id"}
+            res = exam.submit_exam_turn(
+                workspace_id=body.get("workspace_id"),
+                exam_id=exam_id,
+                user_answer=str(body.get("answer") or ""),
+                provider_id=str(body.get("provider_id") or "mock"),
+            )
+            return HTTPStatus.OK, res
+
+        if method == "POST" and path == "/api/exam/finish":
+            exam_id = str(body.get("exam_id") or "").strip()
+            if not exam_id:
+                return HTTPStatus.BAD_REQUEST, {"error": "缺少 exam_id"}
+            res = exam.finish_mock_exam(
+                workspace_id=body.get("workspace_id"),
+                exam_id=exam_id,
+                provider_id=str(body.get("provider_id") or "mock"),
+            )
+            return HTTPStatus.OK, res
+
+        if method == "GET" and path == "/api/workspace/cheatsheet":
+            ws_id = (query.get("workspace_id") or [None])[0]
+            lang = (query.get("lang") or ["zh"])[0]
+            res = exam.build_cheatsheet(workspace_id=ws_id, lang=lang)
+            return HTTPStatus.OK, res
 
         # Multi-question playlist, reflection & manual viewer
         if method == "POST" and path == "/api/node/select_question":
@@ -344,7 +414,7 @@ def main() -> None:
     lan_info = detect_lan_info(host, args.port)
 
     print("==========================================================")
-    print("  Super Interviewer V0.3 (Claim-Evidence-Gap + Fast-Track + JIT Code)")
+    print("  Super Interviewer V0.4 (Brag + Debrief + 30m Exam + EN + CheatSheet)")
     print(f"  URL       : http://127.0.0.1:{args.port}")
     if lan_info["lan_enabled"]:
         print(f"  LAN (WiFi): {lan_info['mdns_url']} (click 📱 in UI for LAN IP)")

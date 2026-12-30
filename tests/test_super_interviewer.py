@@ -14,7 +14,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from core import code_reader, db, harness, ingestor, onboarding, prep_importer, probes, providers, scout, storage  # noqa: E402
+from core import code_reader, db, exam, harness, ingestor, lifecycle, onboarding, prep_importer, probes, providers, scout, storage  # noqa: E402
 import server  # noqa: E402
 
 _pc_spec = importlib.util.spec_from_file_location(
@@ -68,6 +68,10 @@ class TestProviderBridge(unittest.TestCase):
             scout.SCOUT_INTEL_SCHEMA,
             scout.GRAFT_NODES_SCHEMA,
             onboarding.EVIDENCE_MAP_SCHEMA,
+            lifecycle.BRAG_CAPTURE_SCHEMA,
+            lifecycle.DEBRIEF_INGEST_SCHEMA,
+            exam.EXAM_TURN_SCHEMA,
+            exam.EXAM_VERDICT_SCHEMA,
         ):
             assert_strict_codex_schema(self, sc)
 
@@ -463,6 +467,130 @@ class TestV03OptimalEngine(unittest.TestCase):
                 self.assertTrue(sq_after["unlocked"])
                 self.assertTrue(sq_after["forged_from_my_words"])
                 self.assertTrue(sq_after["live_code_evidence"])
+            finally:
+                storage.PRIVATE_DIR = orig_private
+                storage.PERSONAL_FILE = orig_personal
+                storage.DEMO_FILE = orig_demo
+
+
+class TestV04LifecycleAndExam(unittest.TestCase):
+    def test_brag_debrief_exam_en_and_cheatsheet(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            repo = tmp_dir / "repo"
+            repo.mkdir()
+            (repo / "Guard.java").write_text("public class Guard {\n  void check() {}\n}\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "init"], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "dev@example.com"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Dev"], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "Guard.java"], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-m", "fix: prevent duplicate guard check"], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+            fake_private = tmp_dir / "private"
+            fake_private.mkdir()
+            fake_demo = tmp_dir / "demo.json"
+            orig_demo_text = storage.DEMO_FILE.read_text(encoding="utf-8")
+            fake_demo.write_text(orig_demo_text, encoding="utf-8")
+
+            orig_private, orig_personal, orig_demo = storage.PRIVATE_DIR, storage.PERSONAL_FILE, storage.DEMO_FILE
+            storage.PRIVATE_DIR = fake_private
+            storage.PERSONAL_FILE = fake_private / "personal_workspace.json"
+            storage.DEMO_FILE = fake_demo
+            try:
+                # 1. Brag Git preview + capture
+                st_gp, gp = server.dispatch_api("POST", "/api/brag/git_preview", {}, {"repo_path": str(repo)})
+                self.assertEqual(st_gp, 200)
+                self.assertTrue(gp["commits"])
+
+                st_br, br = server.dispatch_api(
+                    "POST",
+                    "/api/brag/capture",
+                    {},
+                    {
+                        "workspace_id": "demo",
+                        "repo_path": str(repo),
+                        "commit_ref": gp["selected_ref"],
+                        "raw_story": "修复了重复校验漏洞，错误率降到 0.5% 以下",
+                        "provider_id": "mock",
+                        "lang": "zh",
+                    },
+                )
+                self.assertEqual(st_br, 200)
+                self.assertEqual(br["workspace_id"], "personal")
+                self.assertTrue(br["node"]["id"].startswith("BRAG-"))
+                self.assertIn("tags: [interview-ammo, brag-doc]", br["obsidian_markdown"])
+                self.assertIn("[[Super-Interviewer]]", br["obsidian_markdown"])
+
+                # 2. Post-interview 3m debrief
+                st_db, db_res = server.dispatch_api(
+                    "POST",
+                    "/api/debrief/ingest",
+                    {},
+                    {
+                        "workspace_id": "personal",
+                        "company_tag": "Acme Corp",
+                        "raw_debrief": "Redis 扣库存成功 MySQL 回滚怎么修",
+                        "provider_id": "mock",
+                        "lang": "zh",
+                    },
+                )
+                self.assertEqual(st_db, 200)
+                self.assertTrue(db_res["node"]["pinned_review"])
+                self.assertTrue(db_res["node"]["sub_questions"][0]["unlocked"])
+                self.assertTrue(db_res["starred_qids"])
+
+                # 3. Simple English drill mode
+                st_en, en_res = server.dispatch_api(
+                    "POST",
+                    "/api/drill/turn",
+                    {},
+                    {
+                        "workspace_id": "personal",
+                        "node_id": br["node"]["id"],
+                        "answer": "We use a unique key in SQL to avoid duplicate checks and alert if P99 spikes.",
+                        "provider_id": "mock",
+                        "lang": "en",
+                    },
+                )
+                self.assertEqual(st_en, 200)
+                self.assertIn("To keep this safe", en_res["turn"]["your_voice_oral_script"])
+
+                # 4. 30m Blind Mock Exam on demo (must NOT mutate DEMO_FILE!)
+                st_ex, ex = server.dispatch_api(
+                    "POST",
+                    "/api/exam/start",
+                    {},
+                    {"workspace_id": "demo", "duration_min": 30, "lang": "zh", "persona": "architect"},
+                )
+                self.assertEqual(st_ex, 200)
+                eid = ex["exam"]["exam_id"]
+                st_t, ex_t = server.dispatch_api(
+                    "POST",
+                    "/api/exam/turn",
+                    {},
+                    {"workspace_id": "demo", "exam_id": eid, "answer": "用 SQL 条件更新和唯一约束防并发重复，盯 P99 告警并配回滚开关。", "provider_id": "mock"},
+                )
+                self.assertEqual(st_t, 200)
+                st_fin, ex_fin = server.dispatch_api(
+                    "POST",
+                    "/api/exam/finish",
+                    {},
+                    {"workspace_id": "demo", "exam_id": eid, "provider_id": "mock"},
+                )
+                self.assertEqual(st_fin, 200)
+                self.assertIn(ex_fin["exam"]["verdict"]["decision"], ("Strong Hire", "Hire", "Weak Hire", "No Hire"))
+                self.assertEqual(fake_demo.read_text(encoding="utf-8"), orig_demo_text)
+
+                # 5. Instant 1-page cheat sheet
+                st_cs, cs = server.dispatch_api(
+                    "GET",
+                    "/api/workspace/cheatsheet",
+                    {"workspace_id": ["personal"], "lang": ["zh"]},
+                )
+                self.assertEqual(st_cs, 200)
+                self.assertTrue(cs["redlines"])
+                self.assertTrue(cs["pinned_remedies"])
+                self.assertIn("tags: [interview-cheatsheet, emergency]", cs["markdown"])
             finally:
                 storage.PRIVATE_DIR = orig_private
                 storage.PERSONAL_FILE = orig_personal

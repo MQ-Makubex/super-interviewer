@@ -125,6 +125,7 @@ def load_workspace(workspace_id: str | None = None) -> dict[str, Any]:
             "nodes": [],
             "jd_sprints": [],
             "blind_spots": [],
+            "mock_exams": [],
         }
         return data
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -138,6 +139,7 @@ def load_workspace(workspace_id: str | None = None) -> dict[str, Any]:
     data.setdefault("nodes", [])
     data.setdefault("jd_sprints", [])
     data.setdefault("blind_spots", [])
+    data.setdefault("mock_exams", [])
     for node in data["nodes"]:
         _ensure_node_defaults(node)
     return data
@@ -155,6 +157,7 @@ def _ensure_node_defaults(node: dict[str, Any]) -> None:
     node.setdefault("sandbox_config", {})
     node.setdefault("sandbox_spec", {})
     node.setdefault("tier_zone", "grounded")
+    node.setdefault("pinned_review", False)
     node.setdefault("evidence_contract", "")
     node.setdefault("escalation_ladder", [])
     node.setdefault("backfill_pack", {})

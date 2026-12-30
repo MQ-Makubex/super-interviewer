@@ -214,18 +214,104 @@ def _mock_evaluate(
     ladder_step: int,
     active_sq: dict[str, Any] | None = None,
     jit_snippets: list[dict[str, Any]] | None = None,
+    lang: str = "zh",
 ) -> dict[str, Any]:
-    """Deterministic zero-cost offline evaluator supporting Q2/Q3/Q5/Q7 & V0.3 forging."""
+    """Deterministic zero-cost offline evaluator supporting Q2/Q3/Q5/Q7 & V0.3/V0.4."""
     prev_rubric = node.get("rubric") or {}
     text = user_answer.strip()
     anchors = node.get("anchors") or []
     ladder = node.get("escalation_ladder") or []
     pack = node.get("backfill_pack") or {}
+    is_en = str(lang or "zh").lower() == "en"
     code_ref = (
         f"{jit_snippets[0]['file']}:{jit_snippets[0]['start_line']}"
         if jit_snippets
         else (anchors[0] if anchors else node["title"])
     )
+
+    if is_en and not teach_backfill and not force_reveal:
+        p_ok = bool(prev_rubric.get("principle_ok")) or len(text) >= 12
+        e_ok = bool(prev_rubric.get("evidence_ok")) or any(
+            k in text.lower() for k in ("sql", "redis", "lua", "mq", "lock", "p99", "p95", "ms", "%", "table", "unique", "file", "service")
+        ) or any(a.lower().split()[0].split(":")[0] in text.lower() for a in anchors if a) or len(text) >= 48
+        f_ok = bool(prev_rubric.get("fallback_ok")) or any(
+            k in text.lower() for k in ("retry", "rollback", "alert", "idempoten", "fallback", "timeout", "unique", "condition", "circuit", "monitor", "reconcil", "兜底", "回滚", "幂等", "重试", "监控")
+        )
+        score = 32 + (20 if p_ok else 0) + (20 if e_ok else 0) + (18 if f_ok else 0)
+        if p_ok and e_ok and f_ok and len(text) >= 40:
+            score = max(score, 86)
+        flaw_en = (
+            f"Solid! You covered the problem, concrete proof ({code_ref}), and failure handling in plain English."
+            if (p_ok and e_ok and f_ok and score >= 82)
+            else (
+                f"Good idea, but add concrete proof like {code_ref} or a real metric."
+                if not e_ok
+                else "Add what happens when it fails: timeout, duplicate request, or rollback."
+            )
+        )
+        script_en = (
+            f"To keep this safe, we guard {code_ref} with an explicit check and a unique key. "
+            "If the downstream call times out or retries, we do not double-write. "
+            "We watch P99 latency and error alerts, and roll back via a switch if needed."
+        )
+        next_en = (
+            "Good answer. Now say it once more in 3 short sentences: what breaks, how we stop it, and what metric alerts you."
+            if not (p_ok and e_ok and f_ok)
+            else "Clear and direct! What breaks first if traffic grows 10x overnight?"
+        )
+        return {
+            "ack": "Got it (offline Simple English mode — rough grammar is fine, logic comes first).",
+            "candidate_questions": [next_en],
+            "next_question": next_en,
+            "reveal_explanation": "",
+            "rubric": {
+                "principle_ok": p_ok,
+                "evidence_ok": e_ok,
+                "fallback_ok": f_ok,
+                "honesty_ok": True,
+            },
+            "honesty_warning": "",
+            "blind_spot_detected": "" if len(text) >= 24 else f"EN answer too short on {node['title']}",
+            "flaw_diagnosis": flaw_en,
+            "your_voice_oral_script": script_en,
+            "after_skeleton": [
+                f"Problem first: what fails around {code_ref}",
+                "Guardrail: unique key / conditional update / clear boundary",
+                "Fallback: alert metric + safe retry or 2-min rollback",
+            ],
+            "estimated_score": min(92, score),
+        }
+
+    if is_en and force_reveal:
+        return {
+            "ack": "No worries — here is the simple spoken English version (offline mode).",
+            "candidate_questions": ["Say back in 2 short sentences: what fails first and how do you protect it?"],
+            "next_question": "Say back in 2 short sentences: what fails first and how do you protect it?",
+            "reveal_explanation": (
+                f"1. State the risk around {code_ref}.\n"
+                "2. Show the concrete guard (unique key, conditional SQL update, or timeout).\n"
+                "3. Close with your alert metric and rollback plan."
+            ),
+            "rubric": {
+                "principle_ok": bool(prev_rubric.get("principle_ok")),
+                "evidence_ok": bool(prev_rubric.get("evidence_ok")),
+                "fallback_ok": bool(prev_rubric.get("fallback_ok")),
+                "honesty_ok": True,
+            },
+            "honesty_warning": "",
+            "blind_spot_detected": f"Revealed EN version on {node['title']}",
+            "flaw_diagnosis": "Use short active sentences instead of translating long Chinese clauses.",
+            "your_voice_oral_script": (
+                f"We handle this right at {code_ref}. First we block invalid state changes with a clear guard. "
+                "If a dependency fails, we stop retrying blindly, alert on error rate, and roll back cleanly."
+            ),
+            "after_skeleton": [
+                f"Anchor: {code_ref}",
+                "Guard: explicit check or atomic update",
+                "Fallback: alert + safe rollback",
+            ],
+            "estimated_score": max(35, int(node.get("after_score") or 35)),
+        }
 
     if teach_backfill:
         metrics = "；".join(pack.get("metrics") or ["P95 延迟基线", "错误率 >1% 告警", "关键状态日对账差异=0"])
@@ -429,6 +515,7 @@ def run_drill_turn(
     teach_backfill: bool = False,
     persona: str = "architect",
     sub_qid: str = "",
+    lang: str = "zh",
 ) -> dict[str, Any]:
     data = load_workspace(workspace_id)
     node = get_node(data, node_id)
@@ -512,8 +599,20 @@ def run_drill_turn(
         else "无"
     )
 
+    lang_norm = "en" if str(lang or "zh").lower() == "en" else "zh"
+    lang_block = (
+        "\n🌍 语言档位：Simple English 外企技术口语档（硬要求）\n"
+        "- ack、candidate_questions、next_question 必须用自然直接的欧美 Senior/Staff 工程师口语英文（next_question ≤ 35 words）。\n"
+        "- 候选人可能使用塑料英语或中英夹杂，严禁因语法小错扣分，只判技术逻辑与证据！\n"
+        "- your_voice_oral_script 必须用 Simple Spoken Engineering English 重写（3-4 个主动语态短句、常见 800 工程高频词如 prevent / guard / fall back / roll back，严禁 GRE/书面大词如 ameliorate / paradigm），把真实类名、file:line 与数字焊进去！\n"
+        "- flaw_diagnosis 用极简英语或中英双语一句话点破硬伤。\n"
+        if lang_norm == "en"
+        else ""
+    )
+
     user_prompt = (
         f"当前面试官人格透镜：{persona_info['label']} —— {persona_info['prompt']}\n"
+        f"{lang_block}"
         f"当前节点：[{node['id']}] {node['title']}（档位：{tier_zone}）\n"
         f"证据契约：{node.get('evidence_contract') or '详见锚点'}\n"
         f"核心证据锚点：{', '.join(node.get('anchors', []))}\n"
@@ -541,6 +640,7 @@ def run_drill_turn(
             ladder_step=ladder_step,
             active_sq=active_sq,
             jit_snippets=jit_snippets,
+            lang=lang_norm,
         )
     else:
         result = call_structured_json(
