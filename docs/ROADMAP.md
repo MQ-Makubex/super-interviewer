@@ -24,7 +24,16 @@ The value of Super Interviewer is bounded directly by the **sharpness of its gen
 - [x] **`Q6` Interviewer Persona Lenses** (`architect`, `high_qps`, `ai_lead`, `cto_roi`)
 - [x] **`Q7` Generate-Critique-Select Quality Gate + Manual Paste Flywheel** (`select_sharpest_question` + `/api/bank/paste`)
 
-## V0.3 Candidate Ideas (Open for Contributors)
+## V0.3 Optimal Cold-Start & Deliberate-Practice Loop (Shipped!)
+
+- [x] **`Claim–Evidence–Gap` Cold-Start Audit** (`core/onboarding.py` + `POST /api/onboarding/coldstart`) emitting 5–8 Attack Zones (`grounded` / `stretch_plus_one` / `defensibility_risk`) into isolated `private/` workspaces (zero pollution of `examples/demo_workspace.json`).
+- [x] **Multi-Workspace Private Isolation** (`core/storage.py` auto-discovers `private/ws_*.json` + `ensure_writable_private_workspace_id`).
+- [x] **JIT Deep Source Code Context Reader** (`core/code_reader.py` — read-only 36-line method window extraction around `file:line` or symbol anchors with secret blocking & PII redaction).
+- [x] **Diagnostic Fast-Track Placement** (`Lv.0 -> Lv.4` exemption when a candidate nails the first blind shot with `>=82` score and all 4 rubric flags green, plus topbar `⚡ 闪电摸底` jumper).
+- [x] **Surgical Your-Voice Answer Forging** (`flaw_diagnosis` + `your_voice_oral_script` + persisted `live_code_evidence` auto-revealed after turn 1, replacing passive upfront AI essays).
+- [x] **Core/Branch Question Tiering & Closed-Book Lock** (`is_core` mother questions vs collapsed branch follow-up ammo + pre-answer lock).
+
+## V0.4 Candidate Ideas (Open for Contributors)
 
 - [ ] Community-contributed domain seed packs (Frontend Performance, Go/Rust Cloud Infra, Data Engineering)
 - [ ] Optional local Whisper transcription for offline browsers lacking `webkitSpeechRecognition`

@@ -14,7 +14,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from core import db, harness, ingestor, prep_importer, probes, providers, scout, storage  # noqa: E402
+from core import code_reader, db, harness, ingestor, onboarding, prep_importer, probes, providers, scout, storage  # noqa: E402
 import server  # noqa: E402
 
 _pc_spec = importlib.util.spec_from_file_location(
@@ -67,6 +67,7 @@ class TestProviderBridge(unittest.TestCase):
             scout.SCOUT_PROFILE_SCHEMA,
             scout.SCOUT_INTEL_SCHEMA,
             scout.GRAFT_NODES_SCHEMA,
+            onboarding.EVIDENCE_MAP_SCHEMA,
         ):
             assert_strict_codex_schema(self, sc)
 
@@ -341,6 +342,124 @@ class TestMultiQuestionAndManualEngine(unittest.TestCase):
                 )
                 self.assertEqual(st_bad, 400)
             finally:
+                storage.DEMO_FILE = orig_demo
+
+
+class TestV03OptimalEngine(unittest.TestCase):
+    def test_jit_code_reader_window_and_secret_block(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "src"
+            src.mkdir()
+            sample = "\n".join([f"// line {i}" for i in range(1, 25)] + [
+                "public class OrderGuard {",
+                "    public boolean pay(String id) {",
+                "        return true;",
+                "    }",
+                "}",
+            ])
+            (src / "OrderGuard.java").write_text(sample, encoding="utf-8")
+            (root / ".env").write_text("API_KEY=secret_value", encoding="utf-8")
+
+            hits = code_reader.fetch_jit_code_evidence(str(root), ["src/OrderGuard.java:26"])
+            self.assertEqual(len(hits), 1)
+            self.assertEqual(hits[0]["file"], "src/OrderGuard.java")
+            self.assertIn("OrderGuard", hits[0]["snippet"])
+
+            sym_hits = code_reader.fetch_jit_code_evidence(str(root), ["OrderGuard"])
+            self.assertEqual(len(sym_hits), 1)
+            self.assertIn("public boolean pay", sym_hits[0]["snippet"])
+
+            secret_hits = code_reader.fetch_jit_code_evidence(str(root), [".env:1"])
+            self.assertEqual(secret_hits, [])
+
+    def test_coldstart_isolation_and_diagnostic_fast_track(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            repo = tmp_dir / "sample_repo"
+            src = repo / "src"
+            src.mkdir(parents=True)
+            (src / "PayService.java").write_text(
+                "public class PayService {\n"
+                "  @Transactional\n"
+                "  public void pay() {\n"
+                "    restTemplate.postForObject(\"http://x\", null, String.class);\n"
+                "  }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            fake_private = tmp_dir / "private"
+            fake_private.mkdir()
+            fake_demo = tmp_dir / "demo.json"
+            orig_demo_text = storage.DEMO_FILE.read_text(encoding="utf-8")
+            fake_demo.write_text(orig_demo_text, encoding="utf-8")
+
+            orig_private = storage.PRIVATE_DIR
+            orig_personal = storage.PERSONAL_FILE
+            orig_demo = storage.DEMO_FILE
+            storage.PRIVATE_DIR = fake_private
+            storage.PERSONAL_FILE = fake_private / "personal_workspace.json"
+            storage.DEMO_FILE = fake_demo
+            try:
+                st, res = server.dispatch_api(
+                    "POST",
+                    "/api/onboarding/coldstart",
+                    {},
+                    {
+                        "workspace_id": "demo",
+                        "create_new": True,
+                        "workspace_title": "Test Coldstart",
+                        "repo_path": str(repo),
+                        "resume_text": "负责高并发电商支付与订单状态机架构",
+                        "jd_text": "要求精通微服务容错、幂等与生产故障排障",
+                        "notes_markdown": "### Q1. 为什么拆订单与支付？\n订单管履约，支付管真实资金。\n",
+                        "provider_id": "mock",
+                        "use_web_search": False,
+                    },
+                )
+                self.assertEqual(st, 200)
+                self.assertEqual(res["workspace_id"], "personal")
+                self.assertEqual(fake_demo.read_text(encoding="utf-8"), orig_demo_text)
+                zc = res["summary"]["zone_counts"]
+                self.assertGreaterEqual(zc["defensibility_risk"], 1)
+                self.assertGreaterEqual(zc["grounded"], 1)
+                self.assertGreaterEqual(zc["stretch_plus_one"], 1)
+                self.assertEqual(res["summary"]["notes_imported"], 1)
+
+                first_node = res["workspace"]["nodes"][0]
+                first_sq = first_node["sub_questions"][0]
+                self.assertEqual(first_sq["forged_from_my_words"], "")
+                self.assertTrue(first_sq["live_code_evidence"])
+
+                # Strong first blind shot (no unguarded buzzwords!) triggers Diagnostic Fast-Track Lv.0 -> Lv.4!
+                strong_answer = (
+                    "核心问题是事务里调外部 RPC 会长期占死 DB 连接池且回滚收不回远程结果。"
+                    "对应 PayService.java 这一行，我把远程调用摘出 @Transactional，改用 SQL 条件更新防旧状态覆写、订单流水表唯一约束拦重复请求，配补偿重试与 P99 失败告警兜底。"
+                )
+                st2, turn = server.dispatch_api(
+                    "POST",
+                    "/api/drill/turn",
+                    {},
+                    {
+                        "workspace_id": res["workspace_id"],
+                        "node_id": first_node["id"],
+                        "sub_qid": first_sq["qid"],
+                        "answer": strong_answer,
+                        "provider_id": "mock",
+                    },
+                )
+                self.assertEqual(st2, 200)
+                self.assertTrue(turn["fast_tracked"])
+                self.assertEqual(turn["new_level"], 4)
+                self.assertTrue(turn["turn"]["flaw_diagnosis"])
+                self.assertTrue(turn["turn"]["your_voice_oral_script"])
+                sq_after = turn["node"]["sub_questions"][0]
+                self.assertTrue(sq_after["unlocked"])
+                self.assertTrue(sq_after["forged_from_my_words"])
+                self.assertTrue(sq_after["live_code_evidence"])
+            finally:
+                storage.PRIVATE_DIR = orig_private
+                storage.PERSONAL_FILE = orig_personal
                 storage.DEMO_FILE = orig_demo
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,9 @@ DEFAULT_PROVIDER_CONFIG: dict[str, Any] = {
 }
 
 
+_PRIVATE_WS_RE = re.compile(r"^ws_[A-Za-z0-9_-]{1,40}$")
+
+
 def available_workspaces() -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     if PERSONAL_FILE.exists():
@@ -44,6 +48,24 @@ def available_workspaces() -> list[dict[str, Any]]:
                 "is_private": True,
             }
         )
+    if PRIVATE_DIR.exists():
+        for ws_file in sorted(PRIVATE_DIR.glob("ws_*.json")):
+            stem = ws_file.stem
+            if not _PRIVATE_WS_RE.match(stem):
+                continue
+            title = stem
+            try:
+                meta = json.loads(ws_file.read_text(encoding="utf-8"))
+                title = str(meta.get("title") or stem).strip()
+            except (OSError, json.JSONDecodeError):
+                pass
+            items.append(
+                {
+                    "id": stem,
+                    "label": f"{title}（private · 独立实战库）",
+                    "is_private": True,
+                }
+            )
     if DEMO_FILE.exists():
         items.append(
             {
@@ -56,13 +78,34 @@ def available_workspaces() -> list[dict[str, Any]]:
 
 
 def resolve_workspace_path(workspace_id: str | None = None) -> tuple[str, Path]:
-    if workspace_id == "demo" and DEMO_FILE.exists():
+    ws_id = str(workspace_id or "").strip()
+    if ws_id == "demo" and DEMO_FILE.exists():
         return "demo", DEMO_FILE
-    if workspace_id == "personal" and PERSONAL_FILE.exists():
+    if ws_id == "personal":
         return "personal", PERSONAL_FILE
+    if _PRIVATE_WS_RE.match(ws_id):
+        return ws_id, PRIVATE_DIR / f"{ws_id}.json"
     if PERSONAL_FILE.exists():
         return "personal", PERSONAL_FILE
     return "demo", DEMO_FILE
+
+
+def ensure_writable_private_workspace_id(
+    requested_id: str | None = None,
+    new_title: str = "",
+) -> str:
+    """Guarantee cold-start onboarding NEVER pollutes `demo` or overwrites an existing workspace."""
+    req = str(requested_id or "").strip()
+    if req in ("", "demo", "new"):
+        if not PERSONAL_FILE.exists():
+            return "personal"
+        slug = re.sub(r"[^a-z0-9]+", "_", new_title.lower()).strip("_")[:18]
+        stamp = datetime.now().strftime("%m%d_%H%M%S")
+        return f"ws_{slug}_{stamp}" if slug else f"ws_{stamp}"
+    if req == "personal" or _PRIVATE_WS_RE.match(req):
+        return req
+    stamp = datetime.now().strftime("%m%d_%H%M%S")
+    return f"ws_{stamp}"
 
 
 def load_workspace(workspace_id: str | None = None) -> dict[str, Any]:
@@ -74,6 +117,10 @@ def load_workspace(workspace_id: str | None = None) -> dict[str, Any]:
             "title": "Super Interviewer Workspace",
             "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
             "sessions_count": 0,
+            "repo_path": "",
+            "resume_summary": "",
+            "target_jd": "",
+            "evidence_map_summary": {},
             "honesty_rules": [],
             "nodes": [],
             "jd_sprints": [],
@@ -83,6 +130,10 @@ def load_workspace(workspace_id: str | None = None) -> dict[str, Any]:
     data = json.loads(path.read_text(encoding="utf-8"))
     data.setdefault("workspace_id", resolved_id)
     data.setdefault("sessions_count", 0)
+    data.setdefault("repo_path", "")
+    data.setdefault("resume_summary", "")
+    data.setdefault("target_jd", "")
+    data.setdefault("evidence_map_summary", {})
     data.setdefault("honesty_rules", [])
     data.setdefault("nodes", [])
     data.setdefault("jd_sprints", [])
@@ -125,6 +176,9 @@ def _ensure_node_defaults(node: dict[str, Any]) -> None:
             sq.setdefault("my_reflection", "")
             sq.setdefault("reference_answer", "")
             sq.setdefault("oral_script", "")
+            sq.setdefault("forged_from_my_words", "")
+            sq.setdefault("last_flaw_diagnosis", "")
+            sq.setdefault("live_code_evidence", [])
             sq.setdefault("source_anchors", [])
             sq["is_core"] = bool(sq.get("is_core", False)) if has_explicit_core else (idx <= 2)
             sq["practiced"] = bool(sq.get("practiced", False))

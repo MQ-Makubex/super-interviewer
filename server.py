@@ -18,7 +18,7 @@ ROOT_DIR = Path(__file__).resolve().parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from core import db, scout  # noqa: E402
+from core import db, onboarding, scout  # noqa: E402
 from core.harness import list_personas, run_drill_turn  # noqa: E402
 from core.ingestor import generate_jd_sprint, ingest_local_repo  # noqa: E402
 from core.providers import ProviderError, detect_providers, ping_provider  # noqa: E402
@@ -44,7 +44,7 @@ def dispatch_api(
     body = body or {}
     try:
         if method == "GET" and path == "/api/health":
-            return HTTPStatus.OK, {"ok": True, "version": "0.2.0"}
+            return HTTPStatus.OK, {"ok": True, "version": "0.3.0"}
 
         if method == "GET" and path == "/api/personas":
             return HTTPStatus.OK, {"personas": list_personas()}
@@ -121,6 +121,21 @@ def dispatch_api(
             if not node_id:
                 return HTTPStatus.BAD_REQUEST, {"error": "缺少 node_id"}
             res = read_node_manual(workspace_id=ws_id, node_id=node_id)
+            return HTTPStatus.OK, res
+
+        # V0.3 Optimal Cold-Start: Claim-Evidence-Gap Audit -> isolated private workspace
+        if method == "POST" and path == "/api/onboarding/coldstart":
+            res = onboarding.build_coldstart_workspace(
+                workspace_id=body.get("workspace_id"),
+                create_new=bool(body.get("create_new", True)),
+                workspace_title=str(body.get("workspace_title") or ""),
+                repo_path=str(body.get("repo_path") or ""),
+                resume_text=str(body.get("resume_text") or ""),
+                jd_text=str(body.get("jd_text") or ""),
+                notes_markdown=str(body.get("notes_markdown") or ""),
+                provider_id=str(body.get("provider_id") or "mock"),
+                use_web_search=bool(body.get("use_web_search", True)),
+            )
             return HTTPStatus.OK, res
 
         # Q0 + Q1 + Q4 + Q5: Two-step scout & evidence preview
@@ -289,7 +304,7 @@ def main() -> None:
     stats = db.get_bank_stats(workspace_id=ws_list[0] if ws_list else "demo")
 
     print("==========================================================")
-    print("  Super Interviewer V0.2 (Question Quality + +1 Stretch)")
+    print("  Super Interviewer V0.3 (Claim-Evidence-Gap + Fast-Track + JIT Code)")
     print(f"  URL       : http://{args.host}:{args.port}")
     print(f"  Workspaces: {', '.join(ws_list)} | SQLite Bank: {stats['totals']['usable']} Qs")
     print(f"  Providers : {', '.join(avail)} (default: {prov['default_provider']})")

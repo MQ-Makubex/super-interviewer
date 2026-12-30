@@ -14,6 +14,7 @@ import re
 from datetime import date, timedelta
 from typing import Any
 
+from core.code_reader import fetch_jit_code_evidence
 from core.providers import call_structured_json
 from core.storage import LEVEL_LABELS, get_active_sub_question, get_node, load_workspace, save_workspace
 
@@ -73,6 +74,8 @@ TURN_RESPONSE_SCHEMA: dict[str, Any] = {
         },
         "honesty_warning": {"type": "string"},
         "blind_spot_detected": {"type": "string"},
+        "flaw_diagnosis": {"type": "string"},
+        "your_voice_oral_script": {"type": "string"},
         "after_skeleton": {"type": "array", "items": {"type": "string"}},
         "estimated_score": {"type": "integer"},
     },
@@ -84,6 +87,8 @@ TURN_RESPONSE_SCHEMA: dict[str, Any] = {
         "rubric",
         "honesty_warning",
         "blind_spot_detected",
+        "flaw_diagnosis",
+        "your_voice_oral_script",
         "after_skeleton",
         "estimated_score",
     ],
@@ -99,6 +104,10 @@ SYSTEM_PROMPT = """你同时扮演两个内部角色：
    - honesty_ok：区分两档——
      * 严厉拦截『跨两级无根基悬空造假』（如离谱假数字且毫无机制支撑）→ honesty_ok=false，并在 honesty_warning 给出安全的 +1 级替代口径。
      * 明确允许并支持『+1 级适度包装』（节点为 stretch_plus_one 时）：只要候选人补齐了合理的监控指标、异常踩坑闭环与符合工业常识的量级数字，honesty_ok=true！
+
+手术刀式改写（Surgical Your-Voice Forging）硬要求：
+- flaw_diagnosis：用 1 句狠话指出候选人原话里最致命的漏洞/缺失证据/错位假设（若 >=82 分四灯全亮，直接说明为什么这版答案抗住了 Bar Raiser 审讯）。
+- your_voice_oral_script：必须『基于候选人自己的原话和语气』改写出 80-160 字的 30 秒上场人话版！保留他说对的表达，修掉错误前提，把实时源码片段里的真实文件名/行号/类名或关键指标焊进去，结尾补 1 句故障兜底。严禁写成 AI 教科书公文腔！
 
 Generate-Critique-Select 硬要求：
 - 必须先在 candidate_questions 中起草 3 个不同切口的候选单句追问，再把最具体刁钻、最像真总监提问的那 1 句放入 next_question。
@@ -204,13 +213,19 @@ def _mock_evaluate(
     buzz_traps: list[dict[str, str]],
     ladder_step: int,
     active_sq: dict[str, Any] | None = None,
+    jit_snippets: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Deterministic zero-cost offline evaluator supporting Q2/Q3/Q5/Q7."""
+    """Deterministic zero-cost offline evaluator supporting Q2/Q3/Q5/Q7 & V0.3 forging."""
     prev_rubric = node.get("rubric") or {}
     text = user_answer.strip()
     anchors = node.get("anchors") or []
     ladder = node.get("escalation_ladder") or []
     pack = node.get("backfill_pack") or {}
+    code_ref = (
+        f"{jit_snippets[0]['file']}:{jit_snippets[0]['start_line']}"
+        if jit_snippets
+        else (anchors[0] if anchors else node["title"])
+    )
 
     if teach_backfill:
         metrics = "；".join(pack.get("metrics") or ["P95 延迟基线", "错误率 >1% 告警", "关键状态日对账差异=0"])
@@ -237,6 +252,8 @@ def _mock_evaluate(
             },
             "honesty_warning": "",
             "blind_spot_detected": "",
+            "flaw_diagnosis": "口径已补齐，接下来闭卷复述一遍监控指标与回滚动作即可固化。",
+            "your_voice_oral_script": f"这块我按 {code_ref} 的底盘来扛：{framing[:50]} 线上盯 {metrics[:40]}，越线 2 分钟开关回滚。",
             "after_skeleton": [
                 f"口径定位：{framing[:60]}",
                 f"监控指标：{metrics[:60]}",
@@ -259,6 +276,10 @@ def _mock_evaluate(
             },
             "honesty_warning": "",
             "blind_spot_detected": "",
+            "flaw_diagnosis": "逻辑、代码锚点与兜底三条线都落稳了，已达到可上场脱稿水平。",
+            "your_voice_oral_script": (
+                f"保留你的原话节奏：{text[:55]} —— 收口再钉一句：{code_ref} 兜底和监控告警越线回滚。"
+            ),
             "after_skeleton": node.get("after_skeleton")
             or [
                 f"1. 痛点与边界：{node['title']} 核心要守住业务不变量",
@@ -295,6 +316,11 @@ def _mock_evaluate(
             },
             "honesty_warning": "",
             "blind_spot_detected": f"在「{node['title']}」触发点透，需用大白话复述加固",
+            "flaw_diagnosis": "本轮触发了点透，说明这里还没形成条件反射；先把下面 3 句大白话念顺再重答。",
+            "your_voice_oral_script": (
+                str((active_sq or {}).get("oral_script") or "").strip()
+                or f"核心就三句：{node['title']} 先防最痛的事故；落实到代码/指标看 {code_ref}；出故障靠幂等重试 + 开关回滚兜住。"
+            ),
             "after_skeleton": [
                 f"先讲痛点：{node['title']} 最怕出什么业务事故",
                 f"再亮证据：直接报 {' / '.join(anchors[:2]) or '关键类或指标'}",
@@ -318,18 +344,39 @@ def _mock_evaluate(
             },
             "honesty_warning": "",
             "blind_spot_detected": f"提到「{trap['buzzword']}」但缺边界/失败兜底细节",
+            "flaw_diagnosis": f"原话扔出了黑话「{trap['buzzword']}」，但没紧跟它失败了怎么办。",
+            "your_voice_oral_script": f"沿着你说的「{text[:38]}」，后面别停，直接补一句：{trap['probe_question'][:42]} —— 落地靠 {code_ref} 与监控回滚兜底。",
             "after_skeleton": node.get("after_skeleton")
             or [f"提到「{trap['buzzword']}」时，必须紧跟它的失效场景与兜底动作"],
             "estimated_score": 55,
         }
 
-    anchor_hit = any(a.lower().split()[0] in text.lower() for a in anchors if a)
-    p_ok = bool(prev_rubric.get("principle_ok")) or len(text) >= 8
-    e_ok = bool(prev_rubric.get("evidence_ok")) or anchor_hit or len(text) >= 35
+    anchor_hit = any(a.lower().split()[0].split(":")[0] in text.lower() for a in anchors if a) or any(
+        kw in text.lower() for kw in ("sql", "redis", "lua", "mq", "feign", "order", "trade", "py", "java", "line", "p95", "p99", "%", "ms", "gb")
+    )
+    p_ok = bool(prev_rubric.get("principle_ok")) or len(text) >= 12
+    e_ok = bool(prev_rubric.get("evidence_ok")) or anchor_hit or len(text) >= 48
     f_ok = bool(prev_rubric.get("fallback_ok")) or any(
-        kw in text for kw in ("兜底", "幂等", "补偿", "尾差", "回滚", "重试", "锁", "条件更新", "fp32", "阈值", "监控", "告警", "灰度")
+        kw in text for kw in ("兜底", "幂等", "补偿", "尾差", "回滚", "重试", "锁", "条件更新", "fp32", "阈值", "监控", "告警", "灰度", "熔断", "限流", "对账", "隔离", "降级")
     )
     score = 32 + (20 if p_ok else 0) + (20 if e_ok else 0) + (18 if f_ok else 0)
+    if p_ok and e_ok and f_ok and len(text) >= 40:
+        score = max(score, 86)
+
+    if p_ok and e_ok and f_ok and score >= 82:
+        flaw_diag = f"过关！原话兼顾了业务痛点、真实锚点（{code_ref}）与故障兜底，抗住了 Bar Raiser 首轮审讯。"
+    elif not e_ok:
+        flaw_diag = f"原话大方向没错，但缺硬证据——没点出 {code_ref} 或具体数字指标，面试官会觉得在背概念。"
+    elif not f_ok:
+        flaw_diag = "只讲了正常顺风路径，漏了并发撞车、下游超时或越线回滚怎么兜底。"
+    else:
+        flaw_diag = "开头略虚，建议第一句直接亮结论和最怕翻车的业务事故。"
+
+    my_seed = text[:42].rstrip("，。； ") or "这块核心设计"
+    forged_script = (
+        f"沿用你原话的切口：『{my_seed}』——顺手把证据焊实到 {code_ref}，"
+        "最后补一句：真遇并发撞车或下游超时，靠幂等/条件更新/开关回滚兜住并盯告警指标。"
+    )
 
     ladder_q = ""
     if ladder and ladder_step < len(ladder):
@@ -361,6 +408,8 @@ def _mock_evaluate(
         },
         "honesty_warning": "",
         "blind_spot_detected": "" if len(text) >= 24 else f"回答偏短，需补齐「{node['title']}」的因果与证据链",
+        "flaw_diagnosis": flaw_diag,
+        "your_voice_oral_script": forged_script,
         "after_skeleton": [
             f"核心锚点：{' / '.join(anchors[:2]) or node['title']}",
             "失败兜底：把并发冲突 / 异常回滚 / 监控告警讲明白",
@@ -423,11 +472,31 @@ def run_drill_turn(
             )
         )
 
+    # V0.3 JIT Deep Source Code Reader
+    repo_path = str(node.get("repo_path") or data.get("repo_path") or "").strip()
+    jit_anchors = list((active_sq.get("source_anchors") if active_sq else None) or []) + list(node.get("anchors") or [])
+    jit_snippets = fetch_jit_code_evidence(repo_path, jit_anchors, query_hint=user_answer, max_snippets=2)
+    if not jit_snippets and active_sq and active_sq.get("live_code_evidence"):
+        jit_snippets = list(active_sq["live_code_evidence"])[:2]
+    code_evidence_block = ""
+    if jit_snippets:
+        code_evidence_block = "\n🔬 实时读取的候选人本地真实源码片段（判卷与锻造 30秒人话版必须锚定其中的真实逻辑/行号）：\n" + "\n".join(
+            f"--- {s['file']}:{s['start_line']}-{s['end_line']} ---\n{s['snippet'][:900]}"
+            for s in jit_snippets
+        ) + "\n"
+
     prev_level = int(node.get("level", 0))
     stuck_turns = int(node.get("stuck_turns", 0))
     ladder = node.get("escalation_ladder") or []
     ladder_step = int(node.get("ladder_step") or 0)
     force_reveal = should_force_reveal(user_answer, explicit_reveal, stuck_turns)
+    is_first_blind_shot = (
+        prev_level == 0
+        and not bool((active_sq or {}).get("practiced"))
+        and not force_reveal
+        and not teach_backfill
+        and bool(user_answer.strip())
+    )
 
     persona_info = PERSONA_LENSES.get(persona) or PERSONA_LENSES["architect"]
     buzz_traps = detect_buzzword_traps(user_answer) if not (explicit_reveal or teach_backfill) else []
@@ -449,6 +518,7 @@ def run_drill_turn(
         f"证据契约：{node.get('evidence_contract') or '详见锚点'}\n"
         f"核心证据锚点：{', '.join(node.get('anchors', []))}\n"
         f"{sq_block}"
+        f"{code_evidence_block}"
         f"当前掌握度：Lv.{prev_level}/5（{LEVEL_LABELS.get(prev_level, '')}），追问阶梯进度：{ladder_step + 1}/{max(1, len(ladder))}\n"
         f"建议下一阶梯切口：{ladder_hint or '自由深挖'}\n"
         f"+1级补课参考包：{backfill_pack}\n"
@@ -470,6 +540,7 @@ def run_drill_turn(
             buzz_traps=buzz_traps,
             ladder_step=ladder_step,
             active_sq=active_sq,
+            jit_snippets=jit_snippets,
         )
     else:
         result = call_structured_json(
@@ -493,10 +564,20 @@ def run_drill_turn(
         "honesty_ok": bool(result.get("rubric", {}).get("honesty_ok", True)),
     }
     score = max(0, min(100, int(result.get("estimated_score") or 0)))
+    flaw_diagnosis = str(result.get("flaw_diagnosis") or "").strip()
+    your_voice_oral = str(result.get("your_voice_oral_script") or "").strip()
 
     if active_sq:
         if user_answer.strip() or force_reveal or teach_backfill:
             active_sq["unlocked"] = True
+            if flaw_diagnosis:
+                active_sq["last_flaw_diagnosis"] = flaw_diagnosis
+            if your_voice_oral:
+                active_sq["forged_from_my_words"] = your_voice_oral
+                if not str(active_sq.get("oral_script") or "").strip():
+                    active_sq["oral_script"] = your_voice_oral
+            if jit_snippets:
+                active_sq["live_code_evidence"] = jit_snippets
         if user_answer.strip() and not explicit_reveal and not teach_backfill:
             active_sq["practiced"] = True
             prev_best = int(active_sq.get("best_score") or 0)
@@ -506,7 +587,14 @@ def run_drill_turn(
         node["before_answer"] = user_answer.strip()
         node["before_score"] = score
 
-    new_level = compute_next_level(prev_level, rubric, is_oral_final=is_oral_final)
+    fast_tracked = False
+    if is_first_blind_shot and all(rubric.values()) and score >= 82:
+        new_level = 4
+        fast_tracked = True
+        result["ack"] = f"⚡【闪电摸底·一击免修直通 Lv.4】{result.get('ack') or ''}".strip()
+        result["next_question"] = "这关你已经稳稳抗住 Bar Raiser 首轮审讯，直接点顶部「⚡ 闪电摸底」跳下一关！"
+    else:
+        new_level = compute_next_level(prev_level, rubric, is_oral_final=is_oral_final)
     if new_level > prev_level:
         node["stuck_turns"] = 0
         if ladder:
@@ -578,6 +666,7 @@ def run_drill_turn(
         "prev_level": prev_level,
         "new_level": new_level,
         "leveled_up": new_level > prev_level,
+        "fast_tracked": fast_tracked,
         "forced_reveal": force_reveal,
         "turn": {
             "ack": str(result.get("ack") or ""),
@@ -585,6 +674,9 @@ def run_drill_turn(
             "next_question": str(result.get("next_question") or ""),
             "honesty_warning": str(result.get("honesty_warning") or ""),
             "blind_spot_detected": blind_spot,
+            "flaw_diagnosis": flaw_diagnosis,
+            "your_voice_oral_script": your_voice_oral,
+            "live_code_evidence": jit_snippets,
             "buzzword_traps": [t["buzzword"] for t in buzz_traps],
             "rubric": rubric,
             "after_skeleton": node["after_skeleton"],
