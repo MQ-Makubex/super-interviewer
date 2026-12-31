@@ -423,7 +423,8 @@ button, input, select, textarea { font-family: inherit; }
   scrollbar-width: none; -webkit-overflow-scrolling: touch;
 }
 .composer-top-pills::-webkit-scrollbar { display: none; }
-.audio-preview { width: 100%; height: 32px; }
+.audio-preview-wrap { display: flex; align-items: center; gap: 6px; }
+.audio-preview { flex: 1; min-width: 0; height: 34px; }
 .compose-capsule {
   display: flex; align-items: flex-end; gap: 8px;
   background: var(--bg-soft); border: 1px solid rgba(15, 23, 42, 0.07);
@@ -642,9 +643,9 @@ body.mobile-shell .prov-banner { margin-top: 8px; padding: 9px 12px; font-size: 
 
 body.mobile-shell .m-topbar {
   display: flex; align-items: center; gap: 8px; flex-shrink: 0;
-  background: rgba(246, 247, 249, 0.88);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  background: #FFFFFF;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   padding: max(10px, env(safe-area-inset-top)) 14px 10px;
   border-bottom: 0.5px solid var(--line); z-index: 25;
 }

@@ -10,7 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="apple-touch-icon" href="/icon.svg">
-<link rel="stylesheet" href="/styles.css?v=101">
+<link rel="stylesheet" href="/styles.css?v=102">
 <title>Super Interviewer · 超级面试官</title>
 </head>
 <body>
@@ -126,7 +126,10 @@
       <div id="chat-feed" class="chat-feed"></div>
 
       <div class="composer">
-        <audio id="audio-preview" class="audio-preview hidden" controls></audio>
+        <div id="audio-preview-wrap" class="audio-preview-wrap hidden">
+          <audio id="audio-preview" class="audio-preview" controls playsinline></audio>
+          <button id="btn-clear-audio" class="btn btn-sm btn-pill" type="button" aria-label="关闭录音">×</button>
+        </div>
         <div class="composer-top-pills">
           <button id="act-reveal" class="btn btn-pill" type="button">点透</button>
           <button id="act-backfill" class="btn btn-pill" type="button">+1级补课</button>
@@ -421,7 +424,7 @@
 
   <div id="toast" class="toast"></div>
 
-<script src="/mobile_offline.js?v=101"></script>
-<script src="/app.js?v=101"></script>
+<script src="/mobile_offline.js?v=102"></script>
+<script src="/app.js?v=102"></script>
 </body>
 </html>

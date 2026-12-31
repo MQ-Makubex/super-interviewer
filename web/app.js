@@ -22,7 +22,7 @@
     busy: false, activeAbort: null, thinkTimer: null, thinkSec: 0,
     cmdkItems: [], cmdkIdx: 0,
     speakingText: '',
-    recorder: null, recChunks: [], recTimer: null, recRemain: 60, recognition: null, timerOnly: false,
+    recorder: null, recChunks: [], recTimer: null, recRemain: 60, recognition: null, timerOnly: false, lastAudioUrl: '',
   };
 
   const $ = (id) => document.getElementById(id);
@@ -189,6 +189,16 @@
   window.refreshProviders = async () => { const r = await api('/api/providers'); state.providers = r.providers || []; renderProviderSelect(); updateProviderHint(); toast('已重新检测 CLI'); };
 
   /* Mobile Shell & Status */
+  function updateInputPlaceholder() {
+    const ta = $('answer-input');
+    if (!ta) return;
+    const isMob = document.body.classList.contains('mobile-shell');
+    if (state.lang === 'en') {
+      ta.placeholder = isMob ? 'Answer in simple English...' : 'Simple English is fine — we will forge a crisp 30s spoken version.';
+    } else {
+      ta.placeholder = isMob ? '用大白话作答，或点键盘语音听写' : '用大白话作答（Cmd/Ctrl + Enter 发送）';
+    }
+  }
   function syncMobileShellClass() {
     const params = new URLSearchParams(window.location.search);
     const explicit = window.location.pathname.startsWith('/m') || params.get('view') === 'mobile';
@@ -197,6 +207,7 @@
     document.body.classList.toggle('mobile-shell', active);
     document.body.setAttribute('data-mtab', state.mobileTab || 'desk');
     if ($('mm-desktop-back')) $('mm-desktop-back').classList.toggle('hidden', !explicit || window.innerWidth <= 860);
+    updateInputPlaceholder();
   }
   function setMobileTab(tab) {
     state.mobileTab = tab;
@@ -438,6 +449,7 @@
   async function boot() {
     syncMobileShellClass();
     fillMobileApiForm();
+    if ($('act-record')) $('act-record').textContent = defaultRecordLabel();
     if ('serviceWorker' in navigator) {
       const hadController = Boolean(navigator.serviceWorker.controller);
       let swReloaded = false;
@@ -1138,10 +1150,41 @@
     await loadWorkspace(state.workspaceId); toast(`已嫁接 [${res.created_ids[0]}]`);
   };
 
-  /* 60s Microphone & Timer */
+  /* 60s Microphone & Timer (cross-platform iOS mp4 / Chrome webm) */
+  function defaultRecordLabel() {
+    return (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) ? '60s 录音' : '60s 计时';
+  }
+  function pickSupportedAudioMime() {
+    if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') return '';
+    const prefs = [
+      'audio/mp4;codecs=mp4a.40.2',
+      'audio/mp4',
+      'audio/webm;codecs=opus',
+      'audio/webm',
+      'audio/ogg;codecs=opus',
+    ];
+    for (const m of prefs) {
+      try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (_) {}
+    }
+    return '';
+  }
+  function clearAudioPreview() {
+    const wrap = $('audio-preview-wrap');
+    const a = $('audio-preview');
+    if (a) {
+      try { a.pause(); } catch (_) {}
+      a.removeAttribute('src');
+      try { a.load(); } catch (_) {}
+    }
+    if (state.lastAudioUrl) {
+      try { URL.revokeObjectURL(state.lastAudioUrl); } catch (_) {}
+      state.lastAudioUrl = '';
+    }
+    if (wrap) wrap.classList.add('hidden');
+  }
   async function toggleRecord() {
     if (state.timerOnly || (state.recorder && state.recorder.state === 'recording')) { stopRecording(); return; }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
       state.timerOnly = true; state.recRemain = 60; paintTimer(); $('answer-input').focus();
       toast('已开启 60s 倒计时（可用手机键盘语音听写）');
       state.recTimer = setInterval(() => { state.recRemain -= 1; paintTimer(); if (state.recRemain <= 0) stopRecording(); }, 1000);
@@ -1149,14 +1192,39 @@
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      state.recChunks = []; const rec = new MediaRecorder(stream); state.recorder = rec;
-      rec.ondataavailable = (e) => { if (e.data.size > 0) state.recChunks.push(e.data); };
+      const mime = pickSupportedAudioMime();
+      state.recChunks = [];
+      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      state.recorder = rec;
+      rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.recChunks.push(e.data); };
       rec.onstop = () => {
-        const blob = new Blob(state.recChunks, { type: 'audio/webm' });
-        const a = $('audio-preview'); a.src = URL.createObjectURL(blob); a.classList.remove('hidden');
-        stream.getTracks().forEach((t) => t.stop()); toast('录音完成可回听');
+        stream.getTracks().forEach((t) => t.stop());
+        const actualType = rec.mimeType || (state.recChunks[0] && state.recChunks[0].type) || mime || 'audio/mp4';
+        const blob = new Blob(state.recChunks, { type: actualType });
+        if (!state.recChunks.length || blob.size === 0) {
+          clearAudioPreview();
+          toast('录音太短，未录到音频');
+          return;
+        }
+        if (state.lastAudioUrl) {
+          try { URL.revokeObjectURL(state.lastAudioUrl); } catch (_) {}
+        }
+        state.lastAudioUrl = URL.createObjectURL(blob);
+        const wrap = $('audio-preview-wrap');
+        const a = $('audio-preview');
+        a.onerror = () => {
+          clearAudioPreview();
+          toast('当前浏览器无法回放该录音格式，可切用键盘语音听写');
+        };
+        a.src = state.lastAudioUrl;
+        try { a.load(); } catch (_) {}
+        if (wrap) wrap.classList.remove('hidden');
+        toast('录音完成，点击播放回听');
       };
-      rec.start(); startSR(); state.recRemain = 60; paintTimer();
+      rec.start(500);
+      startSR();
+      state.recRemain = 60;
+      paintTimer();
       state.recTimer = setInterval(() => { state.recRemain -= 1; paintTimer(); if (state.recRemain <= 0) stopRecording(); }, 1000);
     } catch (err) { toast(`麦克风失败：${err.message}`); }
   }
@@ -1173,7 +1241,7 @@
     if (state.recognition) { try { state.recognition.stop(); } catch (_) {} state.recognition = null; }
     if (state.recorder && state.recorder.state === 'recording') state.recorder.stop();
     const btn = $('act-record');
-    if (btn) { btn.textContent = '60s 计时'; btn.classList.remove('recording'); }
+    if (btn) { btn.textContent = defaultRecordLabel(); btn.classList.remove('recording'); }
   }
   function paintTimer() {
     const btn = $('act-record');
@@ -1241,9 +1309,7 @@
       $('m-btn-lang').textContent = state.lang === 'en' ? 'EN' : '中';
       $('m-btn-lang').classList.toggle('en-on', state.lang === 'en');
     }
-    $('answer-input').placeholder = state.lang === 'en'
-      ? 'Simple English is fine — we will forge a crisp 30s spoken version.'
-      : '用大白话作答（Cmd/Ctrl + Enter 发送）';
+    updateInputPlaceholder();
     toast(state.lang === 'en' ? '已切至 Simple English 口语档' : '已切回中文实战档');
   }
 
@@ -1286,6 +1352,7 @@
   $('act-backfill').addEventListener('click', () => submitTurn({ teachBackfill: true }));
   $('act-oral').addEventListener('click', () => submitTurn({ isOralFinal: true }));
   $('act-record').addEventListener('click', toggleRecord);
+  if ($('btn-clear-audio')) $('btn-clear-audio').addEventListener('click', clearAudioPreview);
 
   $('tab-sandbox').addEventListener('click', () => setRightTab('sandbox'));
   $('tab-backfill').addEventListener('click', () => setRightTab('backfill'));
