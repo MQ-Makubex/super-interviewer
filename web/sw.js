@@ -1,11 +1,14 @@
-const CACHE_NAME = 'si-shell-v100';
+const CACHE_NAME = 'si-shell-v101';
 const SHELL_ASSETS = [
   '/',
   '/m',
   '/index.html',
   '/styles.css',
+  '/styles.css?v=101',
   '/app.js',
+  '/app.js?v=101',
   '/mobile_offline.js',
+  '/mobile_offline.js?v=101',
   '/manifest.webmanifest',
   '/icon.svg',
 ];
@@ -37,7 +40,7 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return;
 
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const clone = res.clone();

@@ -10,7 +10,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="apple-touch-icon" href="/icon.svg">
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/styles.css?v=101">
 <title>Super Interviewer · 超级面试官</title>
 </head>
 <body>
@@ -170,6 +170,7 @@
           <div class="m-conn-hero-title">
             <span id="mm-conn-dot" class="m-conn-dot"></span>
             <span id="mm-conn-pill">Mac 已连接</span>
+            <span class="mono" style="font-size:10.5px;color:#94A3B8;font-weight:600;">V1.0</span>
           </div>
           <a id="mm-desktop-back" href="/" class="hidden" style="font-size:11.5px;color:#94A3B8;text-decoration:none;font-weight:600;">切回桌面 ›</a>
         </div>
@@ -177,6 +178,7 @@
         <div class="m-conn-actions">
           <button id="mm-btn-sync" class="m-hero-btn primary" type="button">同步回 Mac (<span id="mm-q-count">0</span>)</button>
           <button id="mm-btn-reconnect" class="m-hero-btn" type="button">重连 Mac</button>
+          <button id="mm-btn-force-refresh" class="m-hero-btn" type="button">刷新新版</button>
           <button id="mm-btn-sim-offline" class="m-hero-btn" type="button">模拟离线</button>
         </div>
       </div>
@@ -419,7 +421,7 @@
 
   <div id="toast" class="toast"></div>
 
-<script src="/mobile_offline.js"></script>
-<script src="/app.js"></script>
+<script src="/mobile_offline.js?v=101"></script>
+<script src="/app.js?v=101"></script>
 </body>
 </html>

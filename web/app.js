@@ -439,7 +439,19 @@
     syncMobileShellClass();
     fillMobileApiForm();
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let swReloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController && !swReloaded) {
+          swReloaded = true;
+          window.location.reload();
+        }
+      });
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+      }).catch(() => {});
     }
     if (window.SIMobile && SIMobile.getForceOffline()) {
       enterOfflineMode('模拟离线模式');
@@ -1440,6 +1452,24 @@
   $('m-hero-diag').addEventListener('click', jumpToRecommended);
   $('mm-btn-sync').addEventListener('click', syncOfflineQueueToMac);
   $('mm-btn-reconnect').addEventListener('click', () => { if (window.SIMobile) SIMobile.setForceOffline(false); window.location.reload(); });
+  if ($('mm-btn-force-refresh')) {
+    $('mm-btn-force-refresh').addEventListener('click', async () => {
+      toast('正在清除旧缓存并拉取最新版...');
+      if (window.SIMobile) SIMobile.setForceOffline(false);
+      try {
+        if (window.caches && caches.keys) {
+          const keys = await caches.keys();
+          await Promise.all(keys.filter((k) => k.startsWith('si-shell-')).map((k) => caches.delete(k)));
+        }
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+      } catch (_) {}
+      const targetPath = window.location.pathname.startsWith('/m') ? '/m' : '/';
+      window.location.replace(`${targetPath}?r=${Date.now()}`);
+    });
+  }
   $('mm-btn-sim-offline').addEventListener('click', () => {
     if (!window.SIMobile) return;
     const next = !SIMobile.getForceOffline();
