@@ -636,24 +636,27 @@ body.exam-active #desk-model-bar, body.exam-active #act-reveal, body.exam-active
 }
 
 /* ==== Mobile Native-Grade App Shell ==== */
-body.mobile-shell { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; background: var(--bg); }
+body.mobile-shell {
+  height: 100dvh; overflow: hidden; display: flex; flex-direction: column;
+  background: #FFFFFF;
+  padding-top: calc(54px + env(safe-area-inset-top, 0px));
+}
 body.mobile-shell .topbar { display: none !important; }
-body.mobile-shell .banner-wrap { padding: 0 12px; flex-shrink: 0; }
+body.mobile-shell .banner-wrap { padding: 0 12px; flex-shrink: 0; background: var(--bg); }
 body.mobile-shell .prov-banner { margin-top: 8px; padding: 9px 12px; font-size: 12.5px; border-radius: 13px; }
 
 body.mobile-shell .m-topbar {
-  position: relative;
+  position: fixed; top: 0; left: 0; right: 0; width: 100%;
+  height: calc(54px + env(safe-area-inset-top, 0px));
   display: flex; align-items: center; gap: 8px; flex-shrink: 0;
   background: #FFFFFF;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  -webkit-transform: translateZ(0);
-  padding: 11px 14px;
-  border-bottom: 0.5px solid var(--line); z-index: 40;
+  padding: env(safe-area-inset-top, 0px) 14px 0;
+  border-bottom: 0.5px solid var(--line); z-index: 999;
 }
-@media (display-mode: standalone) {
-  body.mobile-shell { background: #FFFFFF; }
-  body.mobile-shell .studio { background: var(--bg); }
+@media (max-width: 860px) {
+  html:has(body.mobile-shell) { background: #FFFFFF; }
 }
 body.mobile-shell .m-title-wrap {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
@@ -690,6 +693,7 @@ body.mobile-shell .studio {
   flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0;
   padding: 0 0 calc(60px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 0; overflow: hidden;
+  background: var(--bg);
 }
 body.mobile-shell .studio > aside.panel,
 body.mobile-shell .studio > section.desk,
@@ -822,6 +826,11 @@ body.mobile-shell .toast { bottom: calc(74px + env(safe-area-inset-bottom)); }
     border-left: 0.5px solid rgba(15, 23, 42, 0.12);
     border-right: 0.5px solid rgba(15, 23, 42, 0.12);
     box-shadow: 0 24px 80px rgba(15, 23, 42, 0.14);
+  }
+  body.mobile-shell .m-topbar {
+    left: 50%; right: auto; transform: translateX(-50%); width: 100%; max-width: 430px;
+    border-left: 0.5px solid rgba(15, 23, 42, 0.12);
+    border-right: 0.5px solid rgba(15, 23, 42, 0.12);
   }
   body.mobile-shell .m-tabbar {
     left: 50%; transform: translateX(-50%); width: 100%; max-width: 430px;
