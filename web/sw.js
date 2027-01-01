@@ -1,14 +1,14 @@
-const CACHE_NAME = 'si-shell-v102';
+const CACHE_NAME = 'si-shell-v104';
 const SHELL_ASSETS = [
   '/',
   '/m',
   '/index.html',
   '/styles.css',
-  '/styles.css?v=102',
+  '/styles.css?v=104',
   '/app.js',
-  '/app.js?v=102',
+  '/app.js?v=104',
   '/mobile_offline.js',
-  '/mobile_offline.js?v=102',
+  '/mobile_offline.js?v=104',
   '/manifest.webmanifest',
   '/icon.svg',
 ];

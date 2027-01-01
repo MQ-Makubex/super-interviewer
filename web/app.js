@@ -243,6 +243,13 @@
     $('mm-cache-meta').textContent = meta
       ? `本地快照：${meta.lastWorkspaceTitle || meta.lastWorkspaceId} · ${meta.nodeCount} 关 / ${meta.questionCount} 题 · ${meta.lastCachedAt}`
       : '尚未缓存本地快照（连一次 Mac 后自动缓存全量题库）';
+    if ($('mm-origin-line')) {
+      const host = window.location.host;
+      const isRawIp = /^\d+\.\d+\.\d+\.\d+$/.test(window.location.hostname);
+      $('mm-origin-line').textContent = state.offlineMode && isRawIp
+        ? `当前入口：${host}（数字 IP 可能已变，建议删掉旧图标改用 MacBook-Pro.local:8443 重新添加）`
+        : `当前入口：${host}`;
+    }
     $('mm-btn-sim-offline').textContent = SIMobile.getForceOffline() ? '退出模拟' : '模拟离线';
     renderHttpsStatusCard();
   }
@@ -441,7 +448,7 @@
     refreshMobileMoreStatus();
     const cfg = SIMobile.loadApiConfig();
     const apiTip = (cfg.mode !== 'offline_only' && cfg.apiKey) ? `已就绪直连 ${esc(cfg.mode)}` : '纯离线刷题态';
-    showBanner('', `<span>${reason ? esc(reason) + ' · ' : ''}离线口袋已启动（${apiTip}）</span><button class="btn btn-sm" type="button" onclick="window.location.reload()">重连 Mac</button>`);
+    showBanner('', `<span>${reason ? esc(reason) + ' · ' : ''}离线口袋已启动（${apiTip} · <code class="mono">${esc(window.location.host)}</code>）</span><button class="btn btn-sm" type="button" onclick="window.location.reload()">重连 Mac</button>`);
     return true;
   }
 

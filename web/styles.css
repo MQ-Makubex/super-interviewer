@@ -642,12 +642,18 @@ body.mobile-shell .banner-wrap { padding: 0 12px; flex-shrink: 0; }
 body.mobile-shell .prov-banner { margin-top: 8px; padding: 9px 12px; font-size: 12.5px; border-radius: 13px; }
 
 body.mobile-shell .m-topbar {
+  position: relative;
   display: flex; align-items: center; gap: 8px; flex-shrink: 0;
   background: #FFFFFF;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  padding: max(10px, env(safe-area-inset-top)) 14px 10px;
-  border-bottom: 0.5px solid var(--line); z-index: 25;
+  -webkit-transform: translateZ(0);
+  padding: 11px 14px;
+  border-bottom: 0.5px solid var(--line); z-index: 40;
+}
+@media (display-mode: standalone) {
+  body.mobile-shell { background: #FFFFFF; }
+  body.mobile-shell .studio { background: var(--bg); }
 }
 body.mobile-shell .m-title-wrap {
   flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px;
