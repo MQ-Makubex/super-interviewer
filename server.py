@@ -10,6 +10,7 @@ import socket
 import ssl
 import sys
 import threading
+import time
 import traceback
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -41,16 +42,27 @@ SERVER_PORT = 8765
 HTTPS_ENABLED = False
 HTTPS_PORT = 8443
 CA_CERT_PATH: Path | None = None
+HTTPS_SERVER_REF: "HttpsThreadingServer | None" = None
 
 
 class HttpsThreadingServer(ThreadingHTTPServer):
-    """ThreadingHTTPServer wrapping sockets per worker thread so slow TLS handshakes never block accept()."""
+    """ThreadingHTTPServer wrapping sockets per worker thread with live SAN cert refresh."""
 
-    def __init__(self, server_address: tuple[str, int], handler_cls: type[BaseHTTPRequestHandler], ssl_context: ssl.SSLContext):
+    def __init__(
+        self,
+        server_address: tuple[str, int],
+        handler_cls: type[BaseHTTPRequestHandler],
+        ssl_context: ssl.SSLContext,
+        current_sans: list[str] | None = None,
+    ):
         self.ssl_context = ssl_context
+        self.current_sans = set(current_sans or [])
+        self._tls_lock = threading.Lock()
+        self._last_san_check = time.monotonic()
         super().__init__(server_address, handler_cls)
 
     def finish_request(self, request: Any, client_address: Any) -> None:
+        maybe_refresh_tls_context(self)
         try:
             tls_sock = self.ssl_context.wrap_socket(request, server_side=True)
         except (ssl.SSLError, OSError):
@@ -68,6 +80,32 @@ class HttpsThreadingServer(ThreadingHTTPServer):
                 pass
 
 
+def maybe_refresh_tls_context(srv: HttpsThreadingServer | None, force: bool = False) -> bool:
+    """Re-sign leaf cert (keeping same Root CA) if physical Wi-Fi IP changed."""
+    if srv is None:
+        return False
+    now = time.monotonic()
+    if not force and (now - srv._last_san_check) < 20.0:
+        return False
+    with srv._tls_lock:
+        now = time.monotonic()
+        if not force and (now - srv._last_san_check) < 20.0:
+            return False
+        srv._last_san_check = now
+        cur_ips = tls.detect_all_lan_ips()
+        missing = [ip for ip in cur_ips if f"IP:{ip}" not in srv.current_sans]
+        if not missing:
+            return False
+        try:
+            cert_info = tls.ensure_local_https_certs()
+            new_ctx = tls.build_ssl_context(cert_info["server_cert"], cert_info["server_key"])
+            srv.ssl_context = new_ctx
+            srv.current_sans = set(cert_info.get("sans") or [])
+            return True
+        except Exception:
+            return False
+
+
 def detect_lan_info(
     host: str = SERVER_HOST,
     port: int = SERVER_PORT,
@@ -79,23 +117,10 @@ def detect_lan_info(
     local_name = raw_host if raw_host.endswith(".local") else f"{raw_host}.local"
     mdns_url = f"http://{local_name}:{port}"
     https_mdns_url = f"https://{local_name}:{https_port}" if https_enabled else ""
-    lan_urls: list[str] = []
-    https_lan_urls: list[str] = []
-    setup_lan_urls: list[str] = []
-    try:
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            sock.connect(("198.51.100.1", 80))
-            ip = sock.getsockname()[0]
-            if ip and not ip.startswith("127."):
-                lan_urls.append(f"http://{ip}:{port}")
-                setup_lan_urls.append(f"http://{ip}:{port}/setup")
-                if https_enabled:
-                    https_lan_urls.append(f"https://{ip}:{https_port}")
-        finally:
-            sock.close()
-    except OSError:
-        pass
+    lan_ips = tls.detect_all_lan_ips()
+    lan_urls = [f"http://{ip}:{port}" for ip in lan_ips]
+    setup_lan_urls = [f"http://{ip}:{port}/setup" for ip in lan_ips]
+    https_lan_urls = [f"https://{ip}:{https_port}" for ip in lan_ips] if https_enabled else []
     return {
         "bound_host": host,
         "port": port,
@@ -142,6 +167,8 @@ def dispatch_api(
             return HTTPStatus.OK, res
 
         if method == "GET" and path == "/api/lan_info":
+            if HTTPS_ENABLED:
+                maybe_refresh_tls_context(HTTPS_SERVER_REF, force=True)
             return HTTPStatus.OK, detect_lan_info(SERVER_HOST, SERVER_PORT, HTTPS_ENABLED, HTTPS_PORT)
 
         if method == "GET" and path == "/api/personas":
@@ -554,7 +581,7 @@ class SuperInterviewerHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    global SERVER_HOST, SERVER_PORT, HTTPS_ENABLED, HTTPS_PORT, CA_CERT_PATH
+    global SERVER_HOST, SERVER_PORT, HTTPS_ENABLED, HTTPS_PORT, CA_CERT_PATH, HTTPS_SERVER_REF
     parser = argparse.ArgumentParser(description="Start Super Interviewer local Web studio")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765, help="Bind port (default: 8765)")
@@ -574,7 +601,13 @@ def main() -> None:
         CA_CERT_PATH = cert_info["ca_cert"]
         HTTPS_ENABLED = True
         ssl_ctx = tls.build_ssl_context(cert_info["server_cert"], cert_info["server_key"])
-        https_server = HttpsThreadingServer((host, args.https_port), SuperInterviewerHandler, ssl_context=ssl_ctx)
+        https_server = HttpsThreadingServer(
+            (host, args.https_port),
+            SuperInterviewerHandler,
+            ssl_context=ssl_ctx,
+            current_sans=cert_info.get("sans"),
+        )
+        HTTPS_SERVER_REF = https_server
         threading.Thread(target=https_server.serve_forever, daemon=True).start()
 
     prov = detect_providers()

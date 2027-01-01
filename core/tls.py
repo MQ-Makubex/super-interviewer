@@ -35,20 +35,55 @@ def _find_openssl() -> str:
     raise RuntimeError("未找到 openssl 命令，无法生成本地 HTTPS 证书。")
 
 
-def _detect_lan_ips() -> list[str]:
-    ips: list[str] = []
+_SKIP_IP_PREFIXES = ("127.", "169.254.", "198.18.", "198.19.")
+_PHYS_IFACE_PREFIXES = ("en", "eth", "wlan", "wlp")
+
+
+def detect_all_lan_ips() -> list[str]:
+    """Return physical Wi-Fi/Ethernet IPv4 addresses, excluding loopback & VPN/TUN proxy ranges."""
+    found: list[str] = []
+
+    def _add(addr: str) -> None:
+        clean = str(addr or "").strip()
+        if not clean or clean.startswith(_SKIP_IP_PREFIXES):
+            return
+        parts = clean.split(".")
+        if len(parts) == 4 and all(p.isdigit() for p in parts) and clean not in found:
+            found.append(clean)
+
+    ifconfig_bin = shutil.which("ifconfig") or "/sbin/ifconfig"
+    if os.path.isfile(ifconfig_bin):
+        try:
+            proc = subprocess.run(
+                [ifconfig_bin],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                universal_newlines=True,
+                timeout=3,
+            )
+            cur_iface = ""
+            for line in (proc.stdout or "").splitlines():
+                m = re.match(r"^([A-Za-z0-9._-]+):", line)
+                if m:
+                    cur_iface = m.group(1)
+                elif cur_iface.startswith(_PHYS_IFACE_PREFIXES) and "inet " in line:
+                    tokens = line.strip().split()
+                    if len(tokens) >= 2 and tokens[0] == "inet":
+                        _add(tokens[1])
+        except (OSError, subprocess.SubprocessError):
+            pass
+
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
             sock.connect(("198.51.100.1", 80))
-            ip = sock.getsockname()[0]
-            if ip and not ip.startswith("127."):
-                ips.append(ip)
+            _add(sock.getsockname()[0])
         finally:
             sock.close()
     except OSError:
         pass
-    return ips
+
+    return found
 
 
 def _collect_sans(
@@ -70,7 +105,7 @@ def _collect_sans(
             if _DNS_LABEL_RE.match(raw_host):
                 dns_set.add(raw_host)
 
-    for ip in _detect_lan_ips():
+    for ip in detect_all_lan_ips():
         ip_set.add(ip)
 
     for d in extra_dns or []:

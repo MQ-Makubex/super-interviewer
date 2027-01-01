@@ -770,6 +770,18 @@ class TestLocalHttpsTls(unittest.TestCase):
             self.assertTrue(third["reissued"])
             self.assertEqual(third["ca_cert"].read_bytes(), ca_bytes_before)
 
+    def test_detect_all_lan_ips_filters_tun_and_loopback(self) -> None:
+        ips = tls.detect_all_lan_ips()
+        for ip in ips:
+            self.assertFalse(ip.startswith("127."), f"Loopback leaked: {ip}")
+            self.assertFalse(ip.startswith("169.254."), f"Link-local leaked: {ip}")
+            self.assertFalse(ip.startswith("198.18."), f"TUN proxy leaked: {ip}")
+            self.assertFalse(ip.startswith("198.19."), f"TUN proxy leaked: {ip}")
+        with tempfile.TemporaryDirectory() as tmp:
+            info = tls.ensure_local_https_certs(certs_dir=Path(tmp) / "certs")
+            for ip in ips:
+                self.assertIn(f"IP:{ip}", info["sans"])
+
     def test_live_https_server_serves_health(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             cdir = Path(tmp) / "certs"
